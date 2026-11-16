@@ -707,6 +707,24 @@ class LatticeOriented(Lattice):
             U = np.array(orientation)
         else:
             raise ValueError(f'Wrong orientation argument for initializing the `{self.__class__.__name__}` object.')
+
+        # Orthonormality checks
+        assert np.shape(U) == (3,3)
+        
+        try:
+            np.testing.assert_almost_equal(np.dot(U[0],U[0]), 1)
+            np.testing.assert_almost_equal(np.dot(U[1],U[1]), 1)
+            np.testing.assert_almost_equal(np.dot(U[2],U[2]), 1)
+        except AssertionError:
+            raise ValueError('The new orientation matrix does not seem to be row-normalized')
+            
+        try:
+            np.testing.assert_almost_equal(np.dot(U[0],U[1]), 0)
+            np.testing.assert_almost_equal(np.dot(U[0],U[2]), 0)
+            np.testing.assert_almost_equal(np.dot(U[1],U[2]), 0)
+        except AssertionError:
+            raise ValueError('The new orientation matrix does not seem to be orthogonal')
+        
             
 
         return U
@@ -719,29 +737,13 @@ class LatticeOriented(Lattice):
         '''
         
         newU = self.constructU(orientation)
-        
-        assert np.shape(newU) == (3,3)
-        
-        try:
-            np.testing.assert_almost_equal(np.dot(newU[0],newU[0]), 1)
-            np.testing.assert_almost_equal(np.dot(newU[1],newU[1]), 1)
-            np.testing.assert_almost_equal(np.dot(newU[2],newU[2]), 1)
-        except AssertionError:
-            raise Warning('The new orientation matrix does not seem to be row-normalized')
-            
-        try:
-            np.testing.assert_almost_equal(np.dot(newU[0],newU[1]), 0)
-            np.testing.assert_almost_equal(np.dot(newU[0],newU[2]), 0)
-            np.testing.assert_almost_equal(np.dot(newU[1],newU[2]), 0)
-        except AssertionError:
-            raise Warning('The new orientation matrix does not seem to be orthogonal')
-            
+                    
         self.U = newU
         self.UA = np.dot(newU, self.A)
         self.UB = np.dot(newU, self.B)
         self._current_orientation = orientation
         
-        return
+        return self.U
     
     #################################################################################################
     # Coordinate transforms
