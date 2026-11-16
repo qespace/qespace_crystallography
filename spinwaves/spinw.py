@@ -15,20 +15,27 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Sequence, Union
 
 import numpy as np
 
+from . import config
+from .config import NumericalToleranceError
 from .coupling import Coupling
 
 # Internal
 from .crystal import Crystal
 from .utils.arrays import ensure_shape, make_exc_dtype
-from . import config
-from .config import NumericalToleranceError
-from .utils.linalg import (RfromZ, rot_Rn, rot_Rodrigues_complex,
-                           dagger, ensure_hermitian, regularized_cholesky, hermitian_eig)
+from .utils.linalg import (
+    RfromZ,
+    dagger,
+    ensure_hermitian,
+    hermitian_eig,
+    regularized_cholesky,
+    rot_Rn,
+    rot_Rodrigues_complex,
+)
 from .utils.physics import bose_occupation
 
 if TYPE_CHECKING:
-    from .symmetry.magnetic_symmetry import mSymOp
     from .crystal import Crystal
+    from .symmetry.magnetic_symmetry import mSymOp
 
 
 logger = logging.getLogger('SpinW')

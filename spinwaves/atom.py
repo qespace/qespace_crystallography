@@ -91,7 +91,8 @@ class Atom:
     spin_scale: float = 1
     color: np.ndarray[int] = None
 
-    def __init__(self, r: Sequence, m: Sequence = [0,0,0], s: float = 0,
+    def __init__(self, r: Sequence, 
+                 m: Sequence = [0,0,0], s: float = 0,
                  g_tensor: Sequence = [[-2,0,0],[0,-2,0],[0,0,-2]], aniso_mat = None, occupation = 1,
                  label: str='atom', element_symbol: str='',
                  color: Sequence=[], radius: float=0, 

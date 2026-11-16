@@ -155,7 +155,7 @@ Example for a minor release; replace `minor` and the versions as needed.
 
    ```bash
    git push origin main --follow-tags
-   gh release create v0.4.0 --title "v0.4.0" --notes-from-tag
+   gh release create v1.0.0 --title "v1.0.0" --notes-from-tag
    ```
 
 9. Check that the [tests workflow](https://github.com/mstekiel/spinwaves/actions/workflows/tests.yml)

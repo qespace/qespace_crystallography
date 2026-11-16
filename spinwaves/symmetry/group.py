@@ -133,7 +133,7 @@ class Group(Generic[T]):
     
     ##########################################################################################################
     # Advanced methods
-    def symmetrize(self, obj: A, transform_func: Callable[[T], T], check_attrs: list[str]=[]) -> list[T]:
+    def symmetrize(self, obj: A, transform_func: Callable[[T, A], T], check_attrs: list[str]=[]) -> list[T]:
         '''Symmetrize the `object` of arbitrary type according to the `transform_func`
         within the symmetry of the `Group`.
         In other words, will apply each symmetry operation of the `Group` to the `object`,
