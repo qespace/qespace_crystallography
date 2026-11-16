@@ -97,23 +97,12 @@ class Crystal(Lattice):
 
         self._atoms_unique = tuple(atoms)
 
-        # TODO atom that lives in a crystal has to have its symmetry operations saved
-
-        def transform_atom(g: 'mSymOp', a: 'Atom'):
-            atom_new = deepcopy(a)
-
-            atom_new._gen_symop = g
-            atom_new.r = g.transform_position(a.r, to_UC=True)
-            atom_new.m = self.uvw2xyz(g.transform_axial_vec(self.xyz2uvw(a.m)))
-            # aotm_new.gtensor = self.g.matrix @ atom.gtensor @ self.g.inv().matrix
-
-            return atom_new
         
         # Are atoms made above and assigned _gen_symop = id
         # going to survive with that operation?
         atoms_all = []
         for atom in self._atoms_unique:
-            atoms_symmetrized = MSG.symmetrize(atom, transform_atom, check_attrs=['r', 'm'])
+            atoms_symmetrized = MSG.symmetrize(atom, self.transform_atom, check_attrs=['r', 'm'])
             atoms_all.extend(atoms_symmetrized)
 
 
@@ -153,6 +142,22 @@ class Crystal(Lattice):
     
     ################################################################################
     # Functionalities
+
+    # TODO atom that lives in a crystal has to have its symmetry operations saved
+    def transform_atom(self, g: 'mSymOp', a: 'Atom') -> 'Atom':
+        '''Transform atom `a` living in a crystal `self` by a symmetry operation `g`.
+        
+        Notes
+        -----
+        Maybe define submethods of how specific fields are transformed.'''
+        atom_new = deepcopy(a)
+
+        atom_new._gen_symop = g
+        atom_new.r = g.transform_position(a.r, to_UC=True)
+        atom_new.m = self.uvw2xyz(g.transform_axial_vec(self.xyz2uvw(a.m)))
+        # aotm_new.gtensor = self.g.matrix @ atom.gtensor @ self.g.inv().matrix
+
+        return atom_new
 
     def get_atomic_distances(self, dmax: float=8, dmin: float=-1):
         '''Make a list of interatomic distances in the range `dmin < d < dmax`.
