@@ -40,6 +40,13 @@ how the code exposes it (names, arguments, shapes).
    `research:` ID. Alternatives and references go in the *Rationale*.
 5. Every CONV is `status: draft`. Its test (CLAUDE.md 7.6) is written after
    acceptance, by an implementer; the *Consequences* say what it must check.
+6. A CONV stands alone: it cites no other CONV of this package, unless the
+   convention cannot be stated without it (maintainer, 2026-12-12).
+7. Where the maintainer has not chosen between alternatives, the draft has
+   an *Options* section: each option with its full consequences, the code's
+   current behaviour and the advisor's recommendation named.
+8. Wording: "lattice parameters", never "lattice constants": they change with
+   temperature and pressure (maintainer, 2026-12-12).
 
 ### Candidates
 
@@ -48,12 +55,13 @@ CLAUDE.md 4.1. Numbers are assigned in this order.
 
 | CONV | Physics | Known from the code |
 |---|---|---|
-| 0001 | Units: lengths, angles, Q | Å and degrees in `lattice_parameters` |
-| 0002 | 2π in the reciprocal basis and in Q·r | `A.T @ B = 2πI`, also triclinic |
-| 0003 | Cartesian frame of the direct and reciprocal basis; UB (`LatticeOriented`) | to measure: which axis `a` lies along, rows or columns |
-| 0004 | Coordinates: positions in uvw, reduced to [0, 1); moments in xyz | positions as `Fraction`, moments Cartesian |
-| 0005 | Symmetry operations: xyz notation, translation reduction, time reversal (±1, sign meaning), action on axial vectors | four-field strings, `+1` = no reversal |
-| 0006 | Space-group settings and origin choices; magnetic-group notation (BNS / OG) | to measure; expected `OPEN:` |
+| 0001 | Vectors and matrices of vectors (adapted from qespace_cft:CONV-0002, read on the maintainer's one-time allowance) | basis vectors as columns, `xyz = A uvw` |
+| 0002 | Units: lengths, angles, Q, magnetic moments | Å and degrees in `lattice_parameters` |
+| 0003 | 2π in the reciprocal basis and in Q·r | `A.T @ B = 2πI`, also triclinic |
+| 0004 | Cartesian frame of the direct and reciprocal basis; UB (`LatticeOriented`) | a ∥ x, b in xy, c* ∥ z |
+| 0005 | Coordinates: positions in uvw, reduced to [0, 1); moments in xyz | positions as `Fraction`, moments Cartesian |
+| 0006 | Symmetry operations: xyz notation, translation reduction, time reversal (±1, sign meaning), action on axial vectors | four-field strings, `+1` = no reversal |
+| 0007 | Space-group settings and origin choices; magnetic-group notation (BNS / OG) | to measure; expected `OPEN:` |
 
 Not CONVs: atom ordering (`AUDIT.md` A1) and the hashing of operations are
 design, for ADRs once decided.

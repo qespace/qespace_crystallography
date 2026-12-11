@@ -1,5 +1,5 @@
 ---
-id: CONV-0003
+id: CONV-0004
 title: Cartesian frame of the crystal and the lab
 status: draft            # draft | accepted | superseded
 owner: qespace_crystallography
@@ -16,7 +16,7 @@ Q are written in this frame unless a lab frame is named.
 
 An oriented crystal adds a lab frame, related to the crystal frame by a
 proper rotation U: v_lab = U v_crystal, for direct and reciprocal vectors
-alike. With B the map from (h, k, l) to Q in the crystal frame (CONV-0002),
+alike. With B the map from (h, k, l) to Q in the crystal frame (CONV-0003),
 Q_lab = U B (h, k, l).
 
 OPEN: the rule that fixes U from two reflections. The docs say h₁ ∥ +x and
@@ -52,7 +52,7 @@ Alternatives:
 Downstream packages that exchange Cartesian vectors (moments, exchange
 tensors, Q in Cartesian components) with this package use this frame, or
 convert explicitly. A UB matrix from diffractometer software in the
-Busing–Levy convention (and without 2π, CONV-0002) is not this package's UB
+Busing–Levy convention (and without 2π, CONV-0003) is not this package's UB
 without conversion.
 
 The test of this CONV checks, on a triclinic cell, the direction statements

@@ -1,5 +1,5 @@
 ---
-id: CONV-0001
+id: CONV-0002
 title: Units of lattice and scattering quantities
 status: draft            # draft | accepted | superseded
 owner: qespace_crystallography
@@ -13,7 +13,7 @@ Lengths are in ångström (Å): lattice constants a, b, c, direct-space
 Cartesian coordinates, d-spacings and wavelengths. The lattice angles α
 (between b and c), β (between a and c) and γ (between a and b) are given in
 degrees. Reciprocal-space Cartesian components and |Q| are in Å⁻¹, with the
-2π of CONV-0002. Cell volumes are in Å³, reciprocal-cell volumes in Å⁻³.
+2π of CONV-0003. Cell volumes are in Å³, reciprocal-cell volumes in Å⁻³.
 Scattering angles 2θ and angles between planes are returned in radians.
 
 OPEN: angles are given in degrees but returned in radians; keep both, or one
@@ -36,7 +36,7 @@ Tables use, so values can be copied without conversion. Alternatives: nm
 ## Consequences
 
 Downstream packages pass lattice parameters in Å and degrees and receive Q in
-Å⁻¹ including 2π (CONV-0002). They must not assume that an angle returned is
+Å⁻¹ including 2π (CONV-0003). They must not assume that an angle returned is
 in degrees.
 
 The test of this CONV checks, on a cubic cell with a = 4 Å: d(100) = 4 Å,
