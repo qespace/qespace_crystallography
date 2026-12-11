@@ -1,0 +1,115 @@
+# Audit
+
+Findings that are open, from the advisor's reviews. Each has an ID (never
+reused), a severity, the place, the rule it rests on, the evidence and a
+proposed fix. The maintainer decides what is fixed, and when; a fixed finding
+is moved to *Closed* with the commit that fixed it.
+
+Severities: **rule broken** (a written rule: CLAUDE.md, an ADR or a CONV),
+**docs gap** (the docs disagree with the code or are silent), **suggestion**
+(no written rule is broken).
+
+Evidence was taken on `main` at `dfae0d7` (merge of `chore/trim-leftovers`),
+2026-12-11, with `uv run --locked` (Python 3.10, numpy 2.2.6).
+
+## Open
+
+### From the review of `chore/trim-leftovers`
+
+**R1. Commit `7b53cba` is not green on its own.** *rule broken*, CLAUDE.md 1.3.3.
+- Evidence: `uv run pytest` at `7b53cba`: 214 passed, 1 failed
+  (`tests/test_init.py::test_core_import_without_graphics`), 1 skipped. The fix
+  is in the next commit, `17c1446`, because the plan put it there.
+- Fix: none possible without rewriting history. Kept as a record; a plan
+  lists a commit's test changes with the commit that needs them.
+
+**R2. The graphics hint names an extra that does not exist.** *docs gap*.
+- Place: `qespace_crystallography.utils.graphics.GRAPHICS_HINT`.
+- Evidence: it tells users to depend on `qespace_crystallography[graphics]`;
+  `pyproject.toml` has no `graphics` extra (removed in `0e647f3`).
+  `tests/markers.py` also labels its skips with the `graphics` group.
+- Fix: decide whether this package has graphics at all (CLAUDE.md 3.3.1). If
+  not, remove `utils/graphics.py` and the graphics markers; if yes, add the
+  extra back.
+
+**R3. `DEV.md` lost procedures that were not specific to spinwaves.** *docs gap*.
+- Evidence: `b673c89` removed the procedure for relaxing or raising a
+  dependency floor and shortened the release procedure.
+- Fix: decide with the planned retirement of `DEV.md`.
+
+**R4. Unused imports left by the trim.** *suggestion*.
+- Place: `Union` in `qespace_crystallography/crystal.py`; `numpy`, `pytest`,
+  `Crystal`, `MSG`, `Atom` in `tests/conftest.py`.
+- Fix: remove them.
+
+**R5. An unconditional skip stands for a missing test.** *suggestion*,
+CLAUDE.md 7.4 by analogy.
+- Place: `tests/symmetry/test_magnetic_symmetry.py:92`, `skip("Not implemented yet")`.
+- Fix: write the test, or record it as a strict `xfail` with the reason.
+
+### From the check of `ARCHITECTURE.md` against the code
+
+**A1. Magnetic atoms are not first in `Crystal.atoms_all`.** *docs gap*.
+- Place: `ARCHITECTURE.md`, "Key conventions" ("Magnetic atoms first in all
+  lists"), and the `Crystal` docstring (item 2).
+- Evidence: P-1 (`-x, -y, -z, +1`), cubic 4 Å, O at (0.3, 0.2, 0.4), Fe at
+  (0.1, 0.15, 0.2) with m = (0, 0, 1): `atoms_all` is
+  `Fe_0, O_1, O_2, Fe_3`. `Crystal` sorts all atoms by coordinates;
+  `atoms_magnetic` is filtered from that list afterwards.
+- Fix: the maintainer decides whether magnetic atoms come first (then the code
+  is wrong and gets a test) or not (then the docs describe the coordinate
+  sort). The ordering is a design choice, for an ADR.
+
+**A2. "`r` stored as `Fraction` array" is half true.** *docs gap*.
+- Evidence: `Atom` stores `r` as a tuple of `Fraction`, reduced `% 1`; the
+  public `Atom.r` returns a `float64` array.
+- Fix: say both in `ARCHITECTURE.md` and in the `Atom` docstring.
+
+**A3. "Active refactoring notes" in `ARCHITECTURE.md` are stale.** *docs gap*.
+- Evidence: `SymOp`, `mSymOp` and `cSymOp` all name the method `to_string`;
+  only four docstrings still refer to `to_str()` (`group.py`,
+  `magnetic_symmetry.py` twice, `crystall_space_group.py`). `MSG` is
+  `Group[mSymOp]` and adds only `from_xyz_strings`, `get_point_symmetry` and
+  `get_orbit`; it has no generation algorithm of its own.
+- Fix: drop the two stale notes; correct the four docstrings.
+
+**A4. `SG` is not parametrised.** *docs gap*.
+- Evidence: `ARCHITECTURE.md` shows `SG = Group[cSymOp]`; the code is
+  `class SG(Group)`.
+- Fix: parametrise the class, or describe it as it is.
+
+**A5. `data_tables/` holds files no code reads.** *docs gap*.
+- Evidence: `icons.mat` (MATLAB, not text) and `symmetry.dat` are read
+  nowhere in `qespace_crystallography/` or `tests/`; `ARCHITECTURE.md` calls
+  the folder "Raw database text files", and its scope note does not list
+  these two.
+- Fix: decide whether they go, with the other tables that leave the package
+  (CLAUDE.md 3.4).
+
+**A6. The test tree in `ARCHITECTURE.md` is incomplete.** *docs gap*.
+- Evidence: it omits `tests/databases/__init__.py` and
+  `tests/utils/__init__.py`.
+- Fix: list them, or remove all `__init__.py` from `tests/` (CLAUDE.md 7.1).
+
+**A7. Conventions are recorded in `ARCHITECTURE.md`, not as CONVs.** *rule broken*,
+CLAUDE.md "Before planning" and 4.1, 8.
+- Evidence: "Key conventions" in `ARCHITECTURE.md` states the 2π in the
+  reciprocal basis, uvw positions and xyz moments, the sign of time reversal
+  and the reduction of translations. `decisions/conventions/` does not exist.
+- Fix: extract them as draft CONVs; `PLAN.md`, *Now*.
+
+### Known, not yet reviewed in detail
+
+- Logging is configured at import (`qespace_crystallography/__init__.py`,
+  `logging.config.dictConfig`), against CLAUDE.md 3.3.2.
+- `__init__.py` files in `tests/`, against CLAUDE.md 7.1.
+- Out of scope (CLAUDE.md 3.4): `utils/functions.py`, `utils/physics.py`,
+  `utils/arrays.make_exc_dtype`, the LSWT-oriented parts of `utils/linalg.py`,
+  the ion, isotope, colour and X-ray tables.
+- Not verified in `ARCHITECTURE.md`: `__mul__` and `inv()` use
+  `self.__class__`; the silent-correction / raise behaviour at the tolerance;
+  "no `np.allclose` uses `geometric` yet". `DEV.md` was not checked.
+
+## Closed
+
+None yet.
