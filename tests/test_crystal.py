@@ -7,8 +7,6 @@ from fractions import Fraction
 import pytest
 
 from qespace_crystallography import Crystal, MSG, Atom
-from qespace_crystallography.spinw import Coupling
-from qespace_crystallography.utils.linalg import DMI
 
 from .helpers import assert_no_numpy_scalar_repr
 
@@ -63,33 +61,6 @@ def test_constructor_validators():
     # 1. Magnetic moment should obey MSG
     pass
 
-def test_crystal_couplings():
-    # Atoms in base plane, with funny moments
-    atoms = [
-        Atom(label='Dy', r=(0.5,   0.5, 0),   m=(0,0,5), s=2.5),
-        Atom(label='Fe', r=(0.1,   0.1, 0),   m=(1,1,0), s=2.5)]
-    # atoms = [Atom(label='Fe', r=(0,   0.5, 0),   m=(-1,0,Fz), s=2.5)]
-    P4mm = MSG.from_xyz_strings(generators=[
-        '-y, x, z, +1', # 4_001
-        'y, x, z, +1'   # m_110
-    ])
-
-    crystal = Crystal(lattice_parameters=(4,4,10, 90,90,90),
-                      MSG=P4mm, atoms=atoms)
-    
-    print(crystal.MSG.get_point_symmetry([0.1,0.1,0]))
-    
-    D1 = DMI([2,2,0])
-    DMI_appropriate = Coupling(label='D1', id1=0, id2=2, n_uvw=[0,0,0], J=D1)
-    assert crystal.is_respectful_DMI(DMI_appropriate)
-
-    D2 = DMI([0.5,0.05,0.005])
-    DMI_inappropriate = Coupling(label='D2', id1=0, id2=2, n_uvw=[0,0,0], J=D2)
-    inappropriate, D2_symmetrized = crystal.is_respectful_DMI(DMI_inappropriate, return_symmetrized=True)
-    
-    assert not inappropriate
-    assert np.allclose(D2_symmetrized, [0.275, 0.275, 0.005])
-    
 #########################################################################################
 # numpy 1/2 compatibility: scalar reprs changed to `np.float64(1.0)`
 

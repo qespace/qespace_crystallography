@@ -2,12 +2,6 @@ from .atom import Atom
 from .crystal import Crystal
 from .symmetry.magnetic_symmetry import MSG, mSymOp
 
-from .spinw import SpinW, Coupling
-# from plottin
-# from . import plotting_plotly
-#from spinwaves.plotting_pyspinw import SuperCell
-
-
 # setup_logging
 import logging
 import logging.config
