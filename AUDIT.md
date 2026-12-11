@@ -119,6 +119,17 @@ CLAUDE.md "Before planning" and 4.1, 8.
 - Fix: decide the rule (CONV-0004, `OPEN:`), then a test against it; until
   the code follows, a strict `xfail`.
 
+**A10. Angles are returned in radians.** *docs gap* now; *rule broken* once
+CONV-0002 is accepted.
+- Place: `Lattice.get_tth`, `Lattice.scattering_angle` (deprecated),
+  `Lattice.get_angle_between_planes`.
+- Evidence: triclinic cell at `e548372`, (h, k, l) = (1, 2, −1), λ = 1.5 Å:
+  `get_tth` returns 1.13423, which is 2θ = 64.986° in radians. Angles between
+  planes are documented as radians (not measured). The maintainer's draft
+  CONV-0002 puts every angle in degrees.
+- Fix: after CONV-0002 is accepted, return degrees; a breaking change
+  (CLAUDE.md 9.2).
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,

@@ -1,6 +1,6 @@
 ---
 id: CONV-0002
-title: Units of lattice and scattering quantities
+title: Units
 status: draft            # draft | accepted | superseded
 owner: qespace_crystallography
 supersedes:
@@ -9,36 +9,38 @@ superseded_by:
 
 ## Statement
 
-Lengths are in ångström (Å): lattice constants a, b, c, direct-space
-Cartesian coordinates, d-spacings and wavelengths. The lattice angles α
-(between b and c), β (between a and c) and γ (between a and b) are given in
-degrees. Reciprocal-space Cartesian components and |Q| are in Å⁻¹, with the
-2π of CONV-0003. Cell volumes are in Å³, reciprocal-cell volumes in Å⁻³.
-Scattering angles 2θ and angles between planes are returned in radians.
-
-OPEN: angles are given in degrees but returned in radians; keep both, or one
-unit for angles everywhere?
-
-OPEN: the unit of magnetic moments (μ_B is assumed in places, not stated).
+Lengths are in ångström (Å): the lattice parameters a, b, c, direct-space
+Cartesian coordinates, d-spacings and wavelengths. Reciprocal lengths, that
+is reciprocal-space Cartesian components and |Q|, are in Å⁻¹. Cell volumes
+are in Å³, reciprocal-cell volumes in Å⁻³. Every angle is in degrees, given
+or returned: the lattice parameters α (between b and c), β (between a and c)
+and γ (between a and b), scattering angles 2θ, angles between planes and
+rotation angles. Magnetic moments are in Bohr magnetons, μ_B.
 
 ## Rationale
 
-This is what the code does at `e548372`, measured on a triclinic cell
-(3.1, 4.7, 5.3 Å; 81°, 97°, 113°): the lengths of the direct basis are the
-given a, b, c and the angles between them the given α, β, γ in degrees;
-|Q| = 2π/d in Å⁻¹; 2θ = 2 arcsin(λ|Q|/4π) is returned in radians. That
-angles between planes are in radians is documented, not measured.
-
 Å and degrees are what structure papers, CIF files and the International
-Tables use, so values can be copied without conversion. Alternatives: nm
-(SI), or radians throughout.
+Tables use, so values are copied without conversion; one unit for every
+angle leaves no doubt about what a function returns. μ_B is the unit in
+which magnetic structures are reported. Alternatives: nm (SI); radians
+throughout.
+
+The code at `e548372` takes the lattice parameters in Å and degrees, and
+returns |Q| in Å⁻¹, measured on a triclinic cell (3.1, 4.7, 5.3 Å; 81°,
+97°, 113°). It returns 2θ in radians (measured) and angles between planes
+in radians (documented), against this CONV (`AUDIT.md` A10). The unit of
+magnetic moments is not stated in the code.
+
+Whether reciprocal lengths carry a factor 2π is not a matter of units; it is
+left to the convention on the reciprocal basis.
 
 ## Consequences
 
-Downstream packages pass lattice parameters in Å and degrees and receive Q in
-Å⁻¹ including 2π (CONV-0003). They must not assume that an angle returned is
-in degrees.
+Downstream packages pass lengths in Å, angles in degrees and moments in μ_B,
+and receive the same. An angle in radians is converted where it enters or
+leaves.
 
-The test of this CONV checks, on a cubic cell with a = 4 Å: d(100) = 4 Å,
-|Q(100)| = 2π/4 Å⁻¹, and 2θ(100) at λ = 1.5 Å equal to
-2 arcsin(1.5/8) in radians.
+The test of this CONV checks, on a cubic cell with a = 4 Å: d(100) = 4 Å; the
+lattice angles read back as 90; 2θ(100) at λ = 1.5 Å, returned in degrees,
+equals 2 arcsin(1.5/8) converted to degrees; a moment given in μ_B reads
+back unchanged.
