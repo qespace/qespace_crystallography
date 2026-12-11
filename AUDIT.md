@@ -130,6 +130,23 @@ CONV-0002 is accepted.
 - Fix: after CONV-0002 is accepted, return degrees; a breaking change
   (CLAUDE.md 9.2).
 
+**A11. The vector transforms of `mSymOp` do not say in which components the vector is.** *docs gap*.
+- Place: `mSymOp.transform_axial_vec`, `mSymOp.transform_polar_vec`, and the
+  `Atom` docstring (m in "cartesian (xyz) coordinates").
+- Evidence: at `e548372`, `mSymOp.from_string('-y, x-y, z, +1')` maps the
+  axial vector (1, 2, 3) to (−2, −1, 3), which is W applied to components
+  along a, b, c. `Crystal` with the same 3-fold in a hexagonal cell (5, 5,
+  7 Å; 90°, 90°, 120°) maps the Cartesian moment (1, 0, 0) to
+  (−0.5, 0.866, 0), the Cartesian rotation. Both are right for their own
+  components; a user who passes a Cartesian moment to the operation itself
+  gets a wrong result in a non-orthogonal lattice.
+- Fix: state the components in the docstrings, following CONV-0005 and
+  CONV-0006 once accepted.
+
+**A12. `mSymOp.symbol_HM` is incomplete.** *docs gap*.
+- Evidence: at `e548372` it returns `?` for the 3-fold `-y, x-y, z, +1`.
+- Fix: complete it or document what it covers.
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,
