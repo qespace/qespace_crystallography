@@ -1,4 +1,4 @@
-'''Global settings of the `spinwaves` package.
+'''Global settings of the `qespace_crystallography` package.
 
 Numerical tolerances
 --------------------

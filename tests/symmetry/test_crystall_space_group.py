@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.symmetry.crystall_space_group`
+r"""Tests of `qespace_crystallography.symmetry.crystall_space_group`
 
 Objects to cover:
 - `cSymOp`

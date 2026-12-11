@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.utils.graphics`"""
+r"""Tests of `qespace_crystallography.utils.graphics`"""
 import pytest
 
 from qespace_crystallography.utils.graphics import require_graphics, GRAPHICS_HINT

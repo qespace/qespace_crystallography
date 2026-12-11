@@ -1,6 +1,6 @@
 '''Checks for the optional `graphics` dependencies.
 
-`spinwaves` is primarily a computational library: `numpy` is the only hard
+`qespace_crystallography` is primarily a computational library: `numpy` is the only hard
 dependency. Plotting and GUI functionalities require additional
 packages, collected in the `graphics` extra / dependency group.
 '''
@@ -9,8 +9,8 @@ import warnings
 
 
 GRAPHICS_HINT = ('Install the `graphics` dependencies: `uv sync --group graphics` '
-                 'when working in the spinwaves repository, '
-                 'or depend on `spinwaves[graphics]` in your project.')
+                 'when working in the qespace_crystallography repository, '
+                 'or depend on `qespace_crystallography[graphics]` in your project.')
 
 
 def missing_modules(*modules: str) -> list[str]:

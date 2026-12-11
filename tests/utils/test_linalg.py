@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-r"""Tests of `spinwaves.utils.linalg`"""
+r"""Tests of `qespace_crystallography.utils.linalg`"""
 import logging
 
 import numpy as np
@@ -27,7 +27,7 @@ def random_unitary(rng, n: int) -> np.ndarray:
     return Q
 
 def spinw_kernel(rng, M: int) -> np.ndarray:
-    '''K^dagger g K, with h = K K^dagger positive definite, as in `SpinW._determine_ESp`'''
+    '''K^dagger g K, with h = K K^dagger positive definite, as in the former `SpinW._determine_ESp`'''
     X = random_hermitian(rng, 2*M)
     K_lo = np.linalg.cholesky(X @ X + np.eye(2*M))
     return dagger(K_lo) @ np.diag([1]*M + [-1]*M) @ K_lo
@@ -198,7 +198,7 @@ def test_hermitian_eig_decomposition(rng, n):
 def test_hermitian_eig_ascending_order(rng):
     """Eigenvalues come sorted ascending, as from `np.linalg.eigh`.
 
-    `SpinW._determine_ESp` relies on this order: its bose factor `(1-g)/2`
+    The former `SpinW._determine_ESp` relied on this order: its bose factor `(1-g)/2`
     assumes the negative eigenvalues of `K^dagger g K` come first.
     """
     E, _ = sw_linalg.hermitian_eig(random_hermitian(rng, 8))

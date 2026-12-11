@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.config`"""
+r"""Tests of `qespace_crystallography.config`"""
 import pytest
 
 import qespace_crystallography.config as config
