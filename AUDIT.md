@@ -147,6 +147,14 @@ CONV-0002 is accepted.
 - Evidence: at `e548372` it returns `?` for the 3-fold `-y, x-y, z, +1`.
 - Fix: complete it or document what it covers.
 
+**A13. Magnetic groups with time-reversal translations are documented as not working.** *docs gap*, possibly a bug.
+- Place: `MSG.from_xyz_strings` docstring, note 2: "MSGs with time reversal
+  translations do not seem to work as expected".
+- Evidence: documented only; not run.
+- Fix: a test with a black-white group (anti-translations) against its
+  operations from the Bilbao Crystallographic Server; a strict `xfail` until
+  the code follows.
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,
