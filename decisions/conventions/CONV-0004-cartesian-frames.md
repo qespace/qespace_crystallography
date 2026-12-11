@@ -10,51 +10,90 @@ superseded_by:
 ## Statement
 
 Every crystal carries one right-handed Cartesian frame (x, y, z), shared by
-direct and reciprocal space: a ∥ +x, b in the xy plane with b·y > 0, and c
-completing the frame with c·z > 0. Then c* ∥ +z. Positions r and wavevectors
-Q are written in this frame unless a lab frame is named.
+direct and reciprocal space. Positions, magnetic moments and wavevectors are
+written in this frame unless a lab frame is named.
+
+OPEN: how the frame is attached to the lattice: Option 1 or Option 2 below.
 
 An oriented crystal adds a lab frame, related to the crystal frame by a
 proper rotation U: v_lab = U v_crystal, for direct and reciprocal vectors
-alike. With B the map from (h, k, l) to Q in the crystal frame (CONV-0003),
-Q_lab = U B (h, k, l).
+alike, so a wavevector with reciprocal-lattice coordinates (h, k, l) is
+Q_lab = U B (h, k, l)ᵀ, with B the matrix of the reciprocal basis vectors
+in the crystal frame.
 
-OPEN: the rule that fixes U from two reflections. The docs say h₁ ∥ +x and
-h₂ in the xy plane; the code puts h₁ along +x, but not h₂ in the xy plane
-(`AUDIT.md` A9). The handedness of the y axis in that rule is also unstated.
+OPEN: the rule that fixes U from two reflections h₁, h₂ (the docs say
+h₁ ∥ +x and h₂ in the xy plane; the code does not put h₂ in the xy plane,
+`AUDIT.md` A9), and from one reflection (put along +z; what fixes x is not
+stated).
 
-OPEN: the rule that fixes U from one reflection (it is put along +z; what
-fixes x is not stated).
+## Options
+
+### Option 1: a ∥ x, b in xy (PDB, cctbx, DIALS orthogonalisation)
+
+a ∥ +x; b in the xy plane with b·y > 0; c with c·z > 0. Then c* ∥ +z. The
+direct basis matrix is upper triangular, the reciprocal one lower
+triangular.
+
+Consequences:
+- The frame of the PDB convention, used by cctbx and by DIALS for its
+  orthogonalisation matrices (DIALS documentation, "Conventions",
+  https://dials.github.io/documentation/conventions.html). On a triclinic
+  cell (3.1, 4.7, 5.3 Å; 81°, 97°, 113°) the direct basis matrix of the code
+  equals the DIALS real-space orthogonalisation matrix O, and the reciprocal
+  one equals 2π times the DIALS B, to machine precision.
+- Natural for models built in direct space: a lies along x, the ab plane is
+  the xy plane, so moments and bonds in layered structures read simply.
+- A UB matrix from software in the Busing–Levy frame (Option 2) needs a
+  rotation between the two crystal frames where it is read. DIALS names the
+  product UB "A"; here A is the direct basis matrix, so the name differs at
+  that boundary only.
+- The code does this at `e548372`, measured on the triclinic cell above:
+  a ∥ +x, b has no z component and a positive y component, c has a positive
+  z component, det > 0, c* ∥ +z. No code changes.
+
+### Option 2: a* ∥ x, b* in xy (Busing–Levy)
+
+a* ∥ +x; b* in the xy plane with b*·y > 0; then c ∥ +z. The reciprocal basis
+matrix is upper triangular, the direct one lower triangular. W. R. Busing
+and H. A. Levy, Acta Cryst. 22, 457 (1967), DOI 10.1107/S0365110X67000970.
+
+Consequences:
+- The frame of the UB matrix of Busing and Levy, common for four-circle
+  diffractometers: their UB is read without a rotation (still with the factor
+  of the reciprocal-basis convention, 2π or not).
+- Natural for reciprocal space: a* along x, the a*b* plane is the xy plane,
+  so scattering planes of the form (h k 0) lie in xy.
+- Data from PDB, cctbx or DIALS orthogonalisation (Option 1) need a rotation
+  where they are read.
+- Code change: the direct and reciprocal basis matrices rotate, and with them
+  every Cartesian output: positions, wavevectors, and magnetic moments given
+  in xyz, which change meaning for every stored magnetic structure. A breaking
+  change for packages built on this one.
+
+### Recommendation
+
+Option 1 (the advisor's): it is what the code does, it matches the
+orthogonalisation of PDB, cctbx and DIALS, and Cartesian moments keep their
+meaning. A Busing–Levy UB is rotated once where it is read.
+
+The docstrings of the lattice classes state a third frame, a ∥ x and b* ∥ y,
+which the code does not use (`AUDIT.md` A8); it is not an option here.
 
 ## Rationale
 
-This is what the code does at `e548372`, measured on a triclinic cell
-(3.1, 4.7, 5.3 Å; 81°, 97°, 113°): the direct basis vectors have lengths
-a, b, c and the angles α, β, γ; a lies along +x, b has no z component and a
-positive y component, c has a positive z component, the frame is
-right-handed (det = V > 0), and c* lies along +z. U is orthonormal with
-det U = +1, and U B equals the stored UB.
-
-The docstrings of the lattice classes state a different frame, a ∥ x and
-b* ∥ y (`AUDIT.md` A8); the code does not follow it (b* is not along y).
-
-Alternatives:
-1. a ∥ x, b in xy (this CONV): the direct basis matrix is upper triangular,
-   which suits models built in direct space.
-2. a* ∥ x, b* in xy: the reciprocal basis matrix is upper triangular, the
-   convention of W. R. Busing and H. A. Levy, Acta Cryst. 22, 457 (1967),
-   DOI 10.1107/S0365110X67000970, common for UB matrices from
-   diffractometers.
-3. a ∥ x, b* ∥ y, as the docstrings say.
+As far as the advisor recalls, the International Tables list several
+orthogonalisation choices rather than fixing one Cartesian frame for general
+use (OPEN: not checked against the Tables); packages choose one, and data
+cross the boundary with a rotation. The choice
+matters for anything given in Cartesian components: moments, exchange
+tensors, Q in Cartesian components, UB matrices.
 
 ## Consequences
 
-Downstream packages that exchange Cartesian vectors (moments, exchange
-tensors, Q in Cartesian components) with this package use this frame, or
-convert explicitly. A UB matrix from diffractometer software in the
-Busing–Levy convention (and without 2π, CONV-0003) is not this package's UB
-without conversion.
+Downstream packages that exchange Cartesian vectors with this package use
+this frame, or convert explicitly where they read.
 
 The test of this CONV checks, on a triclinic cell, the direction statements
-above (a ∥ +x, b·z = 0, b·y > 0, c·z > 0, c* ∥ +z, det > 0), and that a
-proper rotation U gives Q_lab = U Q_crystal for a general (h, k, l).
+of the chosen option (which axis lies along x, which plane is xy, the signs
+of the y and z components, det > 0), and that a proper rotation U gives
+Q_lab = U Q_crystal for a general (h, k, l).
