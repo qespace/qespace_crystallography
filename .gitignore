@@ -1,22 +1,30 @@
-# Byte-compiled / optimized / DLL files
-*__pycache__*
+# Python bytecode
+__pycache__/
 *.py[cod]
-debug*.py
 
-spinwaves.egg*
+# Build output; release builds are kept in dist/
+build/
+dist/
+*.egg-info/
+
+# Environments, caches and coverage
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Machine-local state
 .vscode/
+.claude/worktrees/
+.claude/settings.local.json
 
-# Local env
-.venv
+# The maintainer's scratch work, root only
+/debug*.py
+/profile*
+/dirty/
 
-# Dirty tests
-pyopengl.py
-profile*
-dirty/
-
-# Some examples should be hidden
-LuFeO3/
-FeV2O4/
-
-# Hide non-public references
+# Private sources, never published (CLAUDE.md 2.6.4); unanchored on purpose
+tmp/
 references/
