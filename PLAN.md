@@ -2,103 +2,77 @@
 
 1. [x] Borrow CLAUDE.md from established projects.
 2. [x] Clean up pyproject.toml
-3. [ ] Crawl over the package and finalize cleanup. **Now**, below.
+3. [x] Crawl over the package and finalize cleanup (`chore/trim-leftovers`,
+   merged in `dfae0d7`). Open findings in `AUDIT.md`.
+4. [ ] Record the conventions the code follows as draft CONVs. **Now**, below.
+5. [ ] Fix the `AUDIT.md` findings the maintainer selects.
 
-## Now: finish the trim from spinwaves
+## Now: extract the conventions as draft CONVs
 
-**Goal.** The package imports, and `uv run pytest` runs and passes, with no
-spin-wave leftovers in the code, the tests and the docs. Nothing new is built
-and no behaviour of the remaining crystallography changes.
+**Goal.** Every physics convention the code follows today is written down as a
+draft CONV in `decisions/conventions/`, in physics terms, so the maintainer
+can accept, change or reject each one. `ARCHITECTURE.md` stops stating
+conventions and points to the CONVs (`AUDIT.md` A7). No code or test changes.
 
-**Branch:** `chore/trim-leftovers`, in a worktree under `.claude/worktrees/`,
-cut from `main` (CLAUDE.md 11.2).
+**Who.** The advisor (CLAUDE.md 11.1): CONVs are decisions, written by the
+advisor and accepted only by the maintainer. A CONV defines the physics, never
+how the code exposes it (names, arguments, shapes).
 
-**Starting point** (`main` at the commit of this plan): `uv run pytest` stops
-at collection, as `qespace_crystallography/__init__.py` imports the removed
-module `.spinw`. On a scratch copy with only that import and the `SpinW` /
-`Coupling` imports in the test helpers removed: 210 passed, 1 skipped,
-1 failed (`tests/test_init.py`), 1 collection error (`tests/test_crystal.py`).
+**Branch:** `docs/conventions`, cut from `main` at the commit of this plan.
 
-### Rules for this step
+### Method
 
-1. Delete code or a test only when this plan lists it: its subject (spin
-   waves, exchange couplings, the LSWT model) left the package. Never delete
-   or loosen a test because it fails (CLAUDE.md 7.4). A remaining test that
-   fails for another reason becomes a strict `xfail` with the reason, and is
-   reported.
-2. Change no computed result and no public name that this plan doesn't list.
-3. Touch only the files listed below. If anything else seems needed, stop and
-   report.
-4. Each commit is green on its own: `uv run pytest`, numbers in the report.
-   Commit 1 is the first one that can be green; before it nothing collects.
+1. Each CONV follows `decisions/conventions/_template.md` (copied by the
+   maintainer from qespace_cft): *Statement*, *Rationale*, *Consequences*,
+   `owner: qespace_crystallography`. The *Statement* is in physics terms
+   only: no function, argument or array shape, so `A.T @ B = 2πI` is
+   written as aᵢ·bⱼ = 2πδᵢⱼ.
+2. A CONV records what the code **does**, measured by running the public API
+   on cases where the alternatives give different numbers (e.g. a triclinic
+   lattice for frames). The *Rationale* says in a sentence that this is the
+   behaviour of the code at a given commit; the commands and numbers go in
+   the branch report, not in the CONV. What the docs say but the code does
+   not do is a finding for `AUDIT.md`, not a CONV.
+3. Where the code leaves a choice open, or does two things, the CONV says so
+   as `OPEN:`. The advisor proposes; the maintainer decides.
+4. No convention is adopted from the qespace workspace: none is drafted there
+   for this package yet (maintainer, 2026-12-11), so no CONV cites a
+   `research:` ID. Alternatives and references go in the *Rationale*.
+5. Every CONV is `status: draft`. Its test (CLAUDE.md 7.6) is written after
+   acceptance, by an implementer; the *Consequences* say what it must check.
+
+### Candidates
+
+From the "Key conventions" table of `ARCHITECTURE.md` and the list in
+CLAUDE.md 4.1. Numbers are assigned in this order.
+
+| CONV | Physics | Known from the code |
+|---|---|---|
+| 0001 | Units: lengths, angles, Q | Å and degrees in `lattice_parameters` |
+| 0002 | 2π in the reciprocal basis and in Q·r | `A.T @ B = 2πI`, also triclinic |
+| 0003 | Cartesian frame of the direct and reciprocal basis; UB (`LatticeOriented`) | to measure: which axis `a` lies along, rows or columns |
+| 0004 | Coordinates: positions in uvw, reduced to [0, 1); moments in xyz | positions as `Fraction`, moments Cartesian |
+| 0005 | Symmetry operations: xyz notation, translation reduction, time reversal (±1, sign meaning), action on axial vectors | four-field strings, `+1` = no reversal |
+| 0006 | Space-group settings and origin choices; magnetic-group notation (BNS / OG) | to measure; expected `OPEN:` |
+
+Not CONVs: atom ordering (`AUDIT.md` A1) and the hashing of operations are
+design, for ADRs once decided.
 
 ### Commits
 
-1. `refactor!: remove the spin-wave model leftovers`
-   - `qespace_crystallography/__init__.py`: drop `from .spinw import SpinW, Coupling`
-     and the commented-out plotting imports.
-   - `qespace_crystallography/crystal.py`: drop `Crystal.is_respectful_DMI`
-     and the `Coupling` import; the leftover comment `# from spinwaves import atom`.
-   - `qespace_crystallography/utils/symmetry.py`: drop `transform_coupling`
-     and its import of `..coupling`; keep `transform_atom`.
-   - `tests/conftest.py`: drop the `fm_chain` fixture and the `SpinW` /
-     `Coupling` imports.
-   - `tests/helpers.py`: drop `fm_chain`, `afm_chain`, `reference_Qhkl`,
-     `lswt_invariants`; keep `assert_no_numpy_scalar_repr`.
-   - `tests/test_crystal.py`: drop `test_crystal_couplings` and the `Coupling`
-     import.
-   - `tests/utils/test_symmetry.py`: drop the tests of `transform_coupling`.
-   - Body: list every removed public name; footer
-     `BREAKING CHANGE: removes SpinW, Coupling, Crystal.is_respectful_DMI and
-     utils.symmetry.transform_coupling`.
-2. `fix: point config and import test at this package`
-   - `qespace_crystallography/config.py`: the `import spinwaves.config` becomes
-     this package's own module.
-   - `tests/test_init.py`: the subprocess imports `qespace_crystallography`,
-     not `spinwaves`.
-3. `chore: remove spglib database wrapper and stray spinwaves files`
-   (rests on the decision that spglib is a dev tool for preparing test data,
-   never imported by the package)
-   - delete `qespace_crystallography/databases/implement_spglib.py`, its
-     commented-out import in `databases/__init__.py`, and the stub
-     `tests/databases/test_implement_spglib.py`;
-   - delete `qespace_crystallography/data_tables/spglib_SGnames.dat` and
-     `spglib_MSGnames.dat` (only that module reads them);
-   - delete `spinwaves_app.py` and `setup.py.bak`.
-4. `docs: rename spinwaves to qespace_crystallography in docstrings and messages`
-   - text only, in the package and test modules that still say `spinwaves`,
-     `spinwaves.<module>` or `SpinW` where they mean this package (e.g.
-     `utils/linalg.py`, `utils/graphics.py`, the test module docstrings),
-     and `scripts/compat_matrix.py`. Citations of the SpinW paper as a
-     source of an equation stay.
-   - Check: `git grep -n spinwaves -- qespace_crystallography tests scripts`
-     shows nothing but kept citations, listed in the report.
-5. `docs: describe qespace_crystallography in README, ARCHITECTURE, DEV and CITATION`
-   - `README.md`: drop the `# Old` spinwaves part; keep install, usage and
-     compatibility only where true for this package now.
-   - `ARCHITECTURE.md`: module map and test tree as they are after commits 1–4.
-   - `DEV.md`: dependency groups and commands as in the current
-     `pyproject.toml` (no `graphics` group, `dev` = pytest, scipy, spglib, no
-     Python limit); drop the LSWT regression-data rule; repository URLs.
-   - `CITATION.cff`: title, URL and abstract of this package.
-   - Write a missing fact as `OPEN:` rather than guess it.
+1. `docs: add templates for CONVs and ADRs`: the maintainer's copies in
+   `decisions/conventions/_template.md` and `decisions/adr/_template.md`,
+   adapted to this package: `owner: qespace_crystallography`, and the
+   references to qespace_cft's ADR-0004 replaced by CLAUDE.md (CONV defines
+   physics, ADR design). Nothing else changes in them.
+2. One commit per CONV, `docs(conv): draft CONV-000x <topic>`.
+3. `docs: point ARCHITECTURE.md to the conventions`: the "Key conventions"
+   table goes; design notes that are not conventions stay.
 
-### Not in this step
+Stop and report after about 5 commits (CLAUDE.md 1.3.4); the rest follows on
+the same branch after the review.
 
-- Logging configured at import (`__init__.py`, against CLAUDE.md 3.3.2).
-- `__init__.py` files in `tests/` (against CLAUDE.md 7.1); the tests import
-  `..helpers` relatively, so their removal needs a decision on how tests share
-  helpers.
-- Functions outside the scope (CLAUDE.md 3.4) that are not spin-wave model
-  leftovers: `utils/functions.py` (peak shapes), `utils/physics.py`
-  (`bose_occupation`), `utils/arrays.make_exc_dtype`, and the LSWT-oriented
-  parts of `utils/linalg.py` (`hermitian_eig`, `regularized_cholesky`, `DMI`,
-  `dipolar`, `rot_Rn`, `rot_Rodrigues_complex`, `perp_matrix`, `perp_part`).
-- Data tables for ions, form factors, isotopes and colours (they move to
-  `qespace_neutrondata`).
+### Report
 
-### Report (CLAUDE.md 1.3.5)
-
-`git log --oneline main..chore/trim-leftovers`; `uv run pytest` numbers after
-each commit; every deleted test by name; every new `xfail` with its reason;
-the `git grep` of commit 4; `git diff main...chore/trim-leftovers`.
+`git log --oneline main..docs/conventions`; per CONV the evidence run and
+the `OPEN:` items; new `AUDIT.md` findings; `git diff main...docs/conventions`.
