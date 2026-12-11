@@ -98,6 +98,27 @@ CLAUDE.md "Before planning" and 4.1, 8.
   and the reduction of translations. `decisions/conventions/` does not exist.
 - Fix: extract them as draft CONVs; `PLAN.md`, *Now*.
 
+### From drafting the conventions (`docs/conventions`)
+
+**A8. The lattice docstrings state a frame the code does not use.** *docs gap*.
+- Place: docstrings of `Lattice` and `LatticeOriented` ("a || x, b* || y";
+  "`B` ... Upper triangle matrix"), and `Lattice.reciprocal_volume` ("What
+  about the pi factor?").
+- Evidence: triclinic cell (3.1, 4.7, 5.3 Å; 81°, 97°, 113°) at `e548372`:
+  a ∥ +x and b in the xy plane, b* is not along y, c* is along +z; `B` is
+  lower triangular. The reciprocal volume is (2π)³/V = 3.5410 Å⁻³.
+- Fix: the docstrings follow CONV-0003 and CONV-0002 once they are accepted.
+
+**A9. `LatticeOriented` with two reflections does not put the second in the xy plane.** *docs gap*, possibly a bug.
+- Place: `LatticeOriented(lattice_pars, orientation=(hkl1, hkl2))`, documented
+  as "hkl1 is put along the `x` axis and hkl2 in the `xy` plane".
+- Evidence: hkl1 = (1, 1, 0), hkl2 = (0, 1, 2): UB·hkl1 lies along +x, but the
+  z component of UB·hkl2 is 0.41 Å⁻¹ (cubic, a = 4 Å), 0.27 (3, 4, 5 Å
+  orthorhombic), 0.69 (4, 4, 6 Å, γ = 120°), 0.40 (the triclinic cell).
+  U is a proper rotation in all four.
+- Fix: decide the rule (CONV-0003, `OPEN:`), then a test against it; until
+  the code follows, a strict `xfail`.
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,
