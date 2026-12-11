@@ -77,6 +77,22 @@ they differ in where the 2π of the wavevector lives. Option 2 makes this
 package agree with crystallographic sources; Option 1 with the scattering and
 dynamics packages built on it.
 
+References (chapter numbers of the International Tables from the advisor's
+memory; OPEN: to check against the Tables):
+- International Tables for Crystallography, Vol. B, Chapter 1.1,
+  "Reciprocal space in crystallography" (U. Shmueli): the reciprocal basis
+  defined without 2π, its metric tensor and volume (Option 2).
+- International Tables for Crystallography, Vol. C, Chapter 1.1, "Crystal
+  geometry": the relations between the direct and reciprocal lattice
+  (Option 2).
+- G. L. Squires, *Introduction to the Theory of Thermal Neutron Scattering*
+  (Cambridge University Press): the reciprocal lattice with 2π and the
+  scattering vector of neutron scattering (Option 1).
+
+OPEN: the sign of the scattering vector, k_f − k_i or k_i − k_f, differs
+between texts; the options above write k_f − k_i only to show where the 2π
+goes. It belongs to the scattering packages, not to this CONV.
+
 ## Consequences
 
 Downstream packages use the reciprocal basis and Q of the chosen option and
