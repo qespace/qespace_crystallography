@@ -1,7 +1,7 @@
 [project]
-name = "spinwaves"
-version = "1.0.0"
-description = "Linear spin wave theory in python as in SpinW"
+name = "qespace_crystallography"
+version = "0.1.0"
+description = "Fundamental concepts of crystallography and its applications"
 authors = [
     { name = "Michal Stekiel", email = "michal.stekiel@gmail.com" },
 ]
@@ -10,18 +10,6 @@ readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
     "numpy>=1.23.3",
-]
-
-[project.optional-dependencies]
-# Plotting and GUI: `spinwaves.plotting`, `spinwaves.gui`, `Group` network plots
-graphics = [
-    "numpy<2",      # matplotlib 3.5.2 and vispy 0.12.1 are built against numpy 1
-    "matplotlib==3.5.2",
-    "vispy==0.12.1",
-    "pyqt6>=6.10.2",
-    "pyqtgraph>=0.13.7",
-    "pyopengl>=3.1.10",
-    "networkx>=3.2",   # 3.2 is the last release supporting Python 3.9
 ]
 
 [dependency-groups]
@@ -34,8 +22,15 @@ dev = [
 ]
 # Mirrors the `graphics` extra for `uv sync --group graphics`
 graphics = [
-    "spinwaves[graphics]",
+    "numpy<2",      # matplotlib 3.5.2 and vispy 0.12.1 are built against numpy 1
+    "matplotlib==3.5.2",
+    "vispy==0.12.1",
+    "pyqt6>=6.10.2",
+    "pyqtgraph>=0.13.7",
+    "pyopengl>=3.1.10",
+    "networkx>=3.2",   # 3.2 is the last release supporting Python 3.9
 ]
+
 
 [tool.uv]
 # The lockfile has a single numpy for all groups and extras: `numpy<2` from the
