@@ -1,8 +1,8 @@
 r"""Tests of `spinwaves.config`"""
 import pytest
 
-import spinwaves.config as config
-from spinwaves.config import NumericalToleranceError, Tolerances, override_tolerances
+import qespace_crystallography.config as config
+from qespace_crystallography.config import NumericalToleranceError, Tolerances, override_tolerances
 
 
 def test_default_tolerances():

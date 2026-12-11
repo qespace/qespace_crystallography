@@ -6,9 +6,9 @@ import numpy as np
 from fractions import Fraction
 import pytest
 
-from spinwaves import Crystal, MSG, Atom
-from spinwaves.spinw import Coupling
-from spinwaves.utils.linalg import DMI
+from qespace_crystallography import Crystal, MSG, Atom
+from qespace_crystallography.spinw import Coupling
+from qespace_crystallography.utils.linalg import DMI
 
 from .helpers import assert_no_numpy_scalar_repr
 

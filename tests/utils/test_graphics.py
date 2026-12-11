@@ -1,7 +1,7 @@
 r"""Tests of `spinwaves.utils.graphics`"""
 import pytest
 
-from spinwaves.utils.graphics import require_graphics, GRAPHICS_HINT
+from qespace_crystallography.utils.graphics import require_graphics, GRAPHICS_HINT
 
 
 def test_require_graphics():

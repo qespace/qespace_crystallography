@@ -6,7 +6,7 @@ import numpy as np
 from fractions import Fraction
 import pytest
 
-from spinwaves.symmetry.magnetic_symmetry import mSymOp, MSG
+from qespace_crystallography.symmetry.magnetic_symmetry import mSymOp, MSG
 
 from ..helpers import assert_no_numpy_scalar_repr
 

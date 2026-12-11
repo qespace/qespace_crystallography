@@ -7,7 +7,7 @@ Objects to cover:
 import numpy as np
 import pytest
 
-from spinwaves.symmetry.crystall_space_group import cSymOp, SG
+from qespace_crystallography.symmetry.crystall_space_group import cSymOp, SG
 
 from ..helpers import assert_no_numpy_scalar_repr
 

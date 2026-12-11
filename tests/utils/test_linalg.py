@@ -5,9 +5,9 @@ import logging
 import numpy as np
 import pytest
 
-import spinwaves.utils.linalg as sw_linalg
-from spinwaves.config import NumericalToleranceError, override_tolerances
-from spinwaves.utils.linalg import dagger, offdiagonal, cross_matrix
+import qespace_crystallography.utils.linalg as sw_linalg
+from qespace_crystallography.config import NumericalToleranceError, override_tolerances
+from qespace_crystallography.utils.linalg import dagger, offdiagonal, cross_matrix
 
 from ..markers import needs_scipy
 

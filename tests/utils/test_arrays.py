@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from spinwaves.utils.arrays import create_mesh, make_exc_dtype
+from qespace_crystallography.utils.arrays import create_mesh, make_exc_dtype
 
 
 def test_create_mesh_doctest():

@@ -3,7 +3,7 @@ import re
 
 import numpy as np
 
-from spinwaves import Crystal, MSG, Atom, Coupling, SpinW
+from qespace_crystallography import Crystal, MSG, Atom, Coupling, SpinW
 
 
 ### numpy 2 prints scalars as `np.float64(1.0)`, numpy 1 as `1.0`

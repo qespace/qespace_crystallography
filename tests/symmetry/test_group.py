@@ -1,8 +1,8 @@
 import pytest
 
 # CHANGE THIS IMPORT to your module path
-from spinwaves.symmetry.crystall_space_group import cSymOp, SG
-from spinwaves.symmetry.group import Group
+from qespace_crystallography.symmetry.crystall_space_group import cSymOp, SG
+from qespace_crystallography.symmetry.group import Group
 
 import numpy as np
 

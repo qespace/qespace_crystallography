@@ -8,7 +8,7 @@ from fractions import Fraction
 import numpy as np
 import pytest
 
-from spinwaves import Atom
+from qespace_crystallography import Atom
 
 from .helpers import assert_no_numpy_scalar_repr
 

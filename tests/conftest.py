@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from spinwaves import Crystal, MSG, Atom, Coupling, SpinW
+from qespace_crystallography import Crystal, MSG, Atom, Coupling, SpinW
 
 
 @pytest.fixture

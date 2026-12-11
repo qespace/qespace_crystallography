@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from spinwaves.databases import atom_data, isotope_data, color_data, magion_data, xrayion_data
-from spinwaves.databases.database import Database
+from qespace_crystallography.databases import atom_data, isotope_data, color_data, magion_data, xrayion_data
+from qespace_crystallography.databases.database import Database
 
 
 # ---------------------------------------------------------------------------

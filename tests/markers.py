@@ -1,7 +1,7 @@
 '''Skip markers for tests requiring optional dependencies.'''
 import pytest
 
-from spinwaves.utils.graphics import missing_modules
+from qespace_crystallography.utils.graphics import missing_modules
 
 
 def requires(*modules: str, group: str='graphics') -> pytest.MarkDecorator:
