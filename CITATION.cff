@@ -5,8 +5,9 @@ authors:
 - family-names: "Stekiel"
   given-names: "Michal"
   orcid: "https://orcid.org/0000-0002-3612-5265"
-title: "spinwaves"
-version: 1.0.0
-doi: None
-date-released: 2026-10-19
-url: "https://github.com/mstekiel/spinwaves"
+title: "qespace_crystallography"
+abstract: "Lattices, frames, symmetry operations, space groups and magnetic space groups, atoms and crystals. Foundation of the qespace suite."
+version: 0.1.0
+license: GPL-3.0-or-later
+url: "https://github.com/qespace/qespace_crystallography"
+# OPEN: doi and date-released, set at the first release

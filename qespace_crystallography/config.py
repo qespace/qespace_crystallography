@@ -1,4 +1,4 @@
-'''Global settings of the `spinwaves` package.
+'''Global settings of the `qespace_crystallography` package.
 
 Numerical tolerances
 --------------------
@@ -16,7 +16,7 @@ Numerical tolerances
 
 Functions read the tolerances at call time, so changes apply immediately::
 
-    import spinwaves.config as config
+    import qespace_crystallography.config as config
 
     config.tolerances.numeric = 1e-8        # global change
 

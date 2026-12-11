@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.atom`
+r"""Tests of `qespace_crystallography.atom`
 
 Objects to cover:
 - `Atom`

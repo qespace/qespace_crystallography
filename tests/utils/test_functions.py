@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.utils.functions`
+r"""Tests of `qespace_crystallography.utils.functions`
 
 Stub, to be implemented. Objects to cover:
 - `gauss_bkg`

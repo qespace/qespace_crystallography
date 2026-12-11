@@ -1,4 +1,4 @@
-r"""Tests of `spinwaves.databases.database`
+r"""Tests of `qespace_crystallography.databases.database`
 
 Stub, to be implemented. Objects to cover:
 - `db_entry`

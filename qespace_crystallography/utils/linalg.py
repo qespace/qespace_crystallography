@@ -1,7 +1,7 @@
-'''Linear algebra utilities of the `spinwaves` package.
+'''Linear algebra utilities of the `qespace_crystallography` package.
 
-Checks against numerical noise use `spinwaves.config.tolerances.numeric`,
-read at call time; see `spinwaves.config`.
+Checks against numerical noise use `qespace_crystallography.config.tolerances.numeric`,
+read at call time; see `qespace_crystallography.config`.
 '''
 import logging
 

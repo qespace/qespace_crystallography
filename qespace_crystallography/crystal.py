@@ -7,12 +7,9 @@ from typing import TYPE_CHECKING, Union
 
 import numpy as np
 
-# from spinwaves import atom
-
 if TYPE_CHECKING:
     from .atom import Atom
     from .symmetry.magnetic_symmetry import MSG, mSymOp
-    from .spinw import Coupling
 
 # Internal
 
@@ -223,47 +220,6 @@ class Crystal(Lattice):
             raise LookupError(f'No atom around {position!r} within the accuracy')
 
         return candidates[0]
-
-    def is_respectful_DMI(self, coupling: 'Coupling', return_symmetrized: bool=False) -> Union[bool, tuple[bool,np.ndarray]]:
-        '''Check if the DMI vector of the coupling respects the symmetry of the crystal.
-        
-        coupling: `Coupling`
-            `Coupling` class representing the coupling.
-        return_symmetrized: bool, optional
-            If `True`, also returnthe symmetrized DMI vector, whose coefficients
-            respect the crystal symmetry.
-
-        Returns
-        -------
-        is_respectful_DMI: bool
-            Does the DMI vector respect the crystal symmetry?
-        DMI_symmetrized: ndarray, optional
-            Symmetrized DMI vector.
-
-        Notes
-        -----
-        This gives different results from the symmetrization by all symmetry elements.
-        Talk with Piotr.
-        '''
-
-        bond_midpoint = (self.atoms_magnetic[coupling.id1].r + 
-                         self.atoms_magnetic[coupling.id2].r + coupling.n_uvw) / 2
-        DMI_point_group = self.MSG.get_point_symmetry(bond_midpoint)
-        DMI_results = [g.matrix @ coupling.DMI_vector for g in DMI_point_group]
-        print('DMI pg', DMI_point_group)
-        print('DMI_res', DMI_results)
-        DMI_symmetrized = np.average(DMI_results, axis=0)
-
-        # Return values management
-        ret = (np.allclose( coupling.DMI_vector, DMI_symmetrized), )
-        if return_symmetrized:
-            ret += (DMI_symmetrized, )
-
-        if len(ret) == 1:
-            ret = ret[0]
-
-        return ret
-
 
     def represent_tensor(self, atom: 'Atom', tensor='aniso'):
         '''
