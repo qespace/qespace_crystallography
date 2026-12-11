@@ -155,6 +155,23 @@ CONV-0002 is accepted.
   operations from the Bilbao Crystallographic Server; a strict `xfail` until
   the code follows.
 
+**A14. Input positions are rounded silently.** *rule broken*, CLAUDE.md 4.2.
+- Place: `Atom`, its position on construction and on assignment.
+- Evidence: at `e548372`, `Atom(label='Fe', r=(0.1234, 1/3, 0.98765))`
+  stores 106/859, 1/3, 80/81 (errors −7.0·10⁻⁷, 0, 4.3·10⁻⁶): each
+  coordinate becomes the nearest rational with denominator ≤ 1000. Nothing
+  is logged or documented in the class.
+- Fix: decided by ADR-0001.
+
+**A15. Positions under symmetry and inverse operations are exact only by rounding.** *docs gap*, CLAUDE.md 6.7.
+- Place: `mSymOp.transform_position`, `mSymOp.inv`, and the symmetrisation of
+  atoms in `Crystal`.
+- Evidence: at `e548372`, `transform_position` on a position held as
+  rationals returns floats (it applies the float translation), and the atom
+  rounds the result back (A14). `inv()` inverts W in floating point and
+  rounds the translation to denominator ≤ 6.
+- Fix: decided by ADR-0001.
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,
