@@ -1,4 +1,15 @@
-# spinwaves
+# Crystallography
+Python implementation of fundamental concepts in crystallography.
+Designed to be a module for various other projects.
+
+## What this library does
+Its main functionality is to define Crystal = Lattice + SpaceGroup + Atoms
+and investigate their properties, while taking symmetry constraints very seriously.
+It implements symmetry operations, space groups and magnetic space groups as well as atoms and lattices.
+
+
+
+# Old
 
 [![version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmstekiel%2Fspinwaves%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=blue)](pyproject.toml)
 [![python](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmstekiel%2Fspinwaves%2Fmain%2Fpyproject.toml&query=%24.project%5B%27requires-python%27%5D&label=python&color=blue)](#compatibility)
