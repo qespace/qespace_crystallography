@@ -14,6 +14,7 @@ direct and reciprocal space. Positions, magnetic moments and wavevectors are
 written in this frame unless a lab frame is named.
 
 OPEN: how the frame is attached to the lattice: Option 1 or Option 2 below.
+MS: see tables and decide
 
 An oriented crystal adds a lab frame, related to the crystal frame by a
 proper rotation U: v_lab = U v_crystal, for direct and reciprocal vectors

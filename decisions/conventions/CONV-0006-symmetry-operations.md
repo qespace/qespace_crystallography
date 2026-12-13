@@ -11,15 +11,17 @@ superseded_by:
 
 A symmetry operation of a magnetic space group is g = ({W|w}, θ): W is an
 integer matrix and w a translation, both acting on fractional coordinates,
-and θ = +1 if the operation does not reverse time, θ = −1 if it does. The
-translation w is reduced to [0, 1) in each coordinate.
+and θ is time reversal with θ = +1 if the operation does not reverse time, 
+θ = −1 if it does. Thetranslation w is reduced to [0, 1) in each coordinate.
 
 - A position transforms as r′ = W r + w.
+MS: the following two do not carry physics. I think third one should be here.
 - A polar vector v (e.g. an electric dipole) transforms as v′ = W v,
   unaffected by θ.
 - An axial vector m (e.g. a magnetic moment) transforms as
   m′ = θ det(W) W m: proper rotations rotate it, inversion leaves it, time
   reversal reverses it.
+- Magnetic moment transforms as 
 
 W acts on components along the direct basis vectors; vectors in Cartesian
 components transform with the Cartesian form of the same rotation, R, in

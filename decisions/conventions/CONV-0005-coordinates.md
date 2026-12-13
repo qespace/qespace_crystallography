@@ -16,6 +16,7 @@ reduced to the interval [0, 1).
 
 OPEN: the components in which a magnetic moment is given: Option 1 or
 Option 2 below.
+MS: well, as adr-2 says I will be specifying m_xyz in constructor. I do not think there is much physics here. Is this basically adr-2 before I called for it? can it be merged?
 
 ## Options
 

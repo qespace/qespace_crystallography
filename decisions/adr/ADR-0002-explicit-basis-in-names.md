@@ -39,7 +39,7 @@ State of the public API at `e548372` (listed with `inspect`):
 1. **The basis as a suffix of every public name that holds vector
    components.** A fixed set of suffixes:
    - `_uvw`: fractional coordinates of the direct lattice;
-   - `_hkl`: coordinates of the reciprocal lattice;
+   - `_hkl`: fractional coordinates of the reciprocal lattice;
    - `_xyz`: Cartesian components in the crystal's frame;
    - `_lab`: Cartesian components in the lab frame of an oriented crystal.
 
@@ -65,6 +65,7 @@ State of the public API at `e548372` (listed with `inspect`):
 
 ## Decision
 
+MS: lab or crystal, direct or reciprocal, fractional or cartesian. Do we want to encode all uniquely?
 OPEN: the maintainer chooses. The advisor recommends Option 1, which is the
 maintainer's stated practice.
 

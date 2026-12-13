@@ -65,6 +65,7 @@ config place (CLAUDE.md 6.8); no value changed silently (CLAUDE.md 4.2).
 
 ## Decision
 
+MS: 1
 OPEN: the maintainer chooses. The advisor recommends Option 1: exactness by
 construction is the reason the symmetry package exists, and Option 2 keeps
 a silent change of input values, against CLAUDE.md 4.2.

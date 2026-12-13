@@ -20,6 +20,8 @@ OPEN: whether the reciprocal basis carries the 2π (Option 1) or not
 
 ## Options
 
+MS: check tables and decide
+
 ### Option 1: 2π in the basis, one wavevector Q
 
 aᵢ·bⱼ = 2πδᵢⱼ. The wavevector Q = h b₁ + k b₂ + l b₃ is the wavevector

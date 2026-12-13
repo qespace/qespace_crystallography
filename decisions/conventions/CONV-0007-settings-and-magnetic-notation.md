@@ -12,6 +12,7 @@ superseded_by:
 A space group or magnetic space group is described by its operations in a
 stated setting: the basis and origin to which the operations refer.
 
+MS: whenever we define symmetry, we use operations directly. In the future we will implement tables such that calling a group number returns list of symmetry operations. I think this again belongs in adr, where is physics here?
 OPEN: which setting is the reference when a group is named by its symbol or
 number (Options A1, A2 below).
 
