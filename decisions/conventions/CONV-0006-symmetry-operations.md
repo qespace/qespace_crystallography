@@ -49,7 +49,8 @@ References (from the advisor's memory; OPEN: to be checked by the maintainer):
 - A translation combined with θ = −1 reverses the moment and leaves its axis.
 - det(R) = det(W) = ±1.
 - h′ = W h is wrong in general: in a hexagonal lattice it gives another
-  reflection. W⁻ᵀ keeps h·r for a rotated crystal, so |Q| is kept too.
+  reflection. With W⁻ᵀ, Q′ = R Q, so |Q| and, for a rotated position, Q·r
+  are kept.
 - In components along a, b, c the moment transforms as θ det(W) W. The same W
   applied to Cartesian components is wrong unless the axes are orthogonal
   and of equal length where W mixes them.

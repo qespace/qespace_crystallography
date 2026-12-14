@@ -56,4 +56,4 @@ maintainer):
   doesn't change |Q|, angles, (u, v, w), (h, k, l), or the UB matrix of a
   crystal mounted with given reflections.
 - Both options give the same axes in an orthorhombic, tetragonal or cubic
-  lattice. They differ as soon as a and a* aren't parallel.
+  lattice. They differ whenever a and a*, or b and b*, aren't parallel.
