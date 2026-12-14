@@ -108,16 +108,26 @@ CLAUDE.md "Before planning" and 4.1, 8.
   a ∥ +x and b in the xy plane, b* is not along y, c* is along +z; `B` is
   lower triangular. The reciprocal volume is (2π)³/V = 3.5410 Å⁻³.
 - Fix: the docstrings follow CONV-0004 and CONV-0003 once they are accepted.
+  The frame attachment is still `OPEN:` in CONV-0004.
 
-**A9. `LatticeOriented` with two reflections does not put the second in the xy plane.** *docs gap*, possibly a bug.
+**A9. `LatticeOriented` with two reflections does not put the second in the xy plane.** *rule broken* once
+CONV-0005 is accepted; a bug.
 - Place: `LatticeOriented(lattice_pars, orientation=(hkl1, hkl2))`, documented
   as "hkl1 is put along the `x` axis and hkl2 in the `xy` plane".
 - Evidence: hkl1 = (1, 1, 0), hkl2 = (0, 1, 2): UB·hkl1 lies along +x, but the
   z component of UB·hkl2 is 0.41 Å⁻¹ (cubic, a = 4 Å), 0.27 (3, 4, 5 Å
   orthorhombic), 0.69 (4, 4, 6 Å, γ = 120°), 0.40 (the triclinic cell).
   U is a proper rotation in all four.
-- Fix: decide the rule (CONV-0004, `OPEN:`), then a test against it; until
-  the code follows, a strict `xfail`.
+- Evidence at `cf29922`, against reference numbers from `qespace_instrument`
+  (4, 5, 7 Å; 85°, 100°, 115°; o₁ = (1, 1, 0), o₂ = (−1, 2, 1)): the rule
+  reproduces them within 5·10⁻⁷ Å⁻¹, the rounding of the numbers; the package
+  is off by up to 0.0098 Å⁻¹. For 1963 random pairs in this cell, UB differs
+  from the rule in 1958, and o₂ lands at y < 0 in 621.
+- Cause: `constructU` takes the angle between the second vector and its
+  projection on the xy plane as the angle of the rotation about x. That is
+  the right angle only when the second vector is perpendicular to the first.
+- Fix: the rule of CONV-0005, tested on an oblique lattice with the reference
+  numbers above; until the code follows, a strict `xfail`.
 
 **A10. Angles are returned in radians.** *docs gap* now; *rule broken* once
 CONV-0002 is accepted.
@@ -140,8 +150,7 @@ CONV-0002 is accepted.
   (−0.5, 0.866, 0), the Cartesian rotation. Both are right for their own
   components; a user who passes a Cartesian moment to the operation itself
   gets a wrong result in a non-orthogonal lattice.
-- Fix: state the components in the docstrings, following CONV-0005 and
-  CONV-0006 once accepted.
+- Fix: follow CONV-0006 and the names of ADR-0002 once accepted.
 
 **A12. `mSymOp.symbol_HM` is incomplete.** *docs gap*.
 - Evidence: at `e548372` it returns `?` for the 3-fold `-y, x-y, z, +1`.
@@ -170,7 +179,52 @@ CONV-0002 is accepted.
   rationals returns floats (it applies the float translation), and the atom
   rounds the result back (A14). `inv()` inverts W in floating point and
   rounds the translation to denominator ≤ 6.
+- Checked: `inv()` inverts W through floats and truncates. For all 6960
+  integer matrices with entries −1, 0, 1 and det ±1 this gives the right
+  matrix, so no wrong result is known.
 - Fix: decided by ADR-0001.
+
+### From the maintainer's review of the conventions (2026-12-14)
+
+**A16. ADR-0001 has no rule yet for reading a decimal position.** *docs gap*.
+- Place: ADR-0001, `OPEN:`. The ADR is a cornerstone of the package
+  (maintainer), so it is tested thoroughly before it is accepted.
+- Evidence: exactly as written, a float 1/3 becomes 3333333333333333/10¹⁶.
+  With a denominator ≤ 1000, 0.1234 becomes 106/859. Read exactly,
+  (0.3333, 0.6667, 0) on a 3-fold axis gives 3 sites instead of 1.
+- Not a fix: a higher denominator limit only moves the failure (maintainer).
+- Fix: compare the candidate rules on the test list of ADR-0001 when it is
+  implemented.
+
+**A17. The sign of the spin against the moment is fixed by a default.** *docs gap*.
+- Place: `Atom`, `s` and `g_tensor`.
+- The maintainer's intent: S is a magnitude without sign, so that this
+  package needs no convention for m = −g μ_B S, which another package holds.
+- Evidence: this is not enough as the code stands. `s` accepts −2.5. The
+  default g-tensor is −2 and its docstring gives the Zeeman term as
+  μ_B S g H. With a positive g the relation m = −g μ_B S gives +g μ_B S·H, so
+  the negative default amounts to a spin along the moment, not opposite.
+- Fix: refuse a negative S, and take the g-tensor out of this package (it
+  belongs to the package that holds the convention) or drop its default.
+
+**A18. Impossible input to the lattice gives a plausible or empty result.** *suggestion*.
+- Place: `Lattice`, `LatticeOriented`.
+- Evidence at `cf29922`:
+  - angles (60°, 60°, 170°) are accepted; the volume is `nan`;
+  - parallel reflections (1, 1, 0), (2, 2, 0) give a UB without an error, and
+    so does o₁ = (0, 0, 0).
+- Fix: a clear error for each.
+
+**A19. UB keeps its old value when the lattice parameters are changed in place.** *suggestion*.
+- Evidence at `cf29922`: for a = 4 Å, after `lattice_parameters[0] = 8` the
+  lattice reports a = 8 Å and UB₁₁ stays 1.571 Å⁻¹ instead of 0.785.
+- Fix: parameters that can't be changed in place, or UB calculated from them.
+
+**A20. The licence and the numpy floor don't fit `qespace_instrument`.** *suggestion*.
+- Evidence: its report (2026-12-14) asks for a licence compatible with
+  GPL-2.0-only and for numpy ≥ 1.21.3. This package is GPL-3.0-or-later, which
+  isn't compatible with GPL-2.0-only, and needs numpy ≥ 1.23.3.
+- Fix: the maintainer's decision, for both packages together.
 
 ### Known, not yet reviewed in detail
 
@@ -178,7 +232,8 @@ CONV-0002 is accepted.
   `logging.config.dictConfig`), against CLAUDE.md 3.3.2.
 - `__init__.py` files in `tests/`, against CLAUDE.md 7.1.
 - Out of scope (CLAUDE.md 3.4): `utils/functions.py`, `utils/physics.py`,
-  `utils/arrays.make_exc_dtype`, the LSWT-oriented parts of `utils/linalg.py`,
+  `utils/arrays.make_exc_dtype`, the LSWT-oriented parts of `utils/linalg.py`
+  (`rot_Rn`, the only use of a propagation vector, has no caller here),
   the ion, isotope, colour and X-ray tables.
 - Not verified in `ARCHITECTURE.md`: `__mul__` and `inv()` use
   `self.__class__`; the silent-correction / raise behaviour at the tolerance;
