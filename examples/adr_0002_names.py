@@ -1,0 +1,74 @@
+"""The names of ADR-0002 on one crystal, from atoms to the instrument.
+
+Status: mock. The names on the left are those of ADR-0002, the cases G1 to G6 are
+in `adr_0002_names.md`. The package doesn't have these names yet, so the
+calculation is plain numpy on its matrices A and B.
+
+Relies on the drafts CONV-0001 to CONV-0006. Run with
+`uv run python examples/adr_0002_names.py`.
+"""
+import numpy as np
+
+from qespace_crystallography.lattice import Lattice
+
+np.set_printoptions(precision=3, suppress=True)
+
+
+def show(name, value, unit, says):
+    value = np.asarray(value) + 0                # + 0 prints -0. as 0.
+    print(f"  {name:16} {str(value):26} {unit:6} {says}")
+
+
+lattice = Lattice((4, 5, 7, 85, 100, 115))       # Å, degrees; invented, oblique
+A, B = lattice.A, lattice.B
+
+print("Direct space")
+r1_uvw = np.array([0.1, 0.2, 0.3])
+r2_uvw = np.array([0.6, 0.7, 0.9])
+n_uvw = np.array([-1, 0, 0])                     # integers: the cell of atom 2
+d_uvw = r2_uvw + n_uvw - r1_uvw
+d_xyz = A @ d_uvw
+show("r1_uvw", r1_uvw, "", "position in the cell")
+show("n_uvw", n_uvw, "", "index of a unit cell, integers")
+show("d_uvw", d_uvw, "", "from atom 1 to atom 2 in cell n")
+show("d_xyz", d_xyz, "A", "the same vector, crystal frame")
+
+print("Reciprocal space")
+Q_hkl = np.array([0.5, 0, 1.25])                 # a scan point, not a reflection
+Q_xyz = B @ Q_hkl
+show("Q_hkl", Q_hkl, "", "any point, integers or not")
+show("Q_xyz", Q_xyz, "1/A", "crystal frame")
+print(f"  Q.d = {Q_xyz @ d_xyz:.4f} = 2 pi (hu + kv + lw) = {2 * np.pi * Q_hkl @ d_uvw:.4f}")
+
+print("The crystal is mounted: o1 along +x, o2 in the xy plane (CONV-0005)")
+o1_hkl, o2_hkl = np.array([1, 1, 0]), np.array([-1, 2, 1])
+x = B @ o1_hkl / np.linalg.norm(B @ o1_hkl)
+z = np.cross(B @ o1_hkl, B @ o2_hkl)
+z /= np.linalg.norm(z)
+U = np.array([x, np.cross(z, x), z])             # crystal frame to sample frame
+show("o1_sample", U @ B @ o1_hkl, "1/A", "along +x")
+show("o2_sample", U @ B @ o2_hkl, "1/A", "in the xy plane")
+show("Q_sample", U @ Q_xyz, "1/A", "the same Q, other axes")
+show("d_sample", U @ d_xyz, "A", "the same U for direct space")
+
+print("The instrument turns the sample (by 30 degrees about z, invented)")
+c, s = np.cos(np.radians(30)), np.sin(np.radians(30))
+R_lab = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+show("Q_lab", R_lab @ U @ Q_xyz, "1/A", "belongs to the instrument package")
+
+print("A magnetic moment, as published in a magnetic CIF file")
+
+
+def abc2xyz(v_abc):
+    """Components along unit vectors parallel to a, b, c to the crystal frame."""
+    return A @ (np.asarray(v_abc) / np.linalg.norm(A, axis=0))
+
+
+m_abc = np.array([1.0, 1.0, 0.0])
+m_xyz = abc2xyz(m_abc)                           # planned: lattice.abc2xyz(m_abc)
+show("m_abc", m_abc, "mu_B", "only to read it")
+show("m_xyz", m_xyz, "mu_B", f"what the atom stores, |m| = {np.linalg.norm(m_xyz):.3f}")
+print(f"  taken for m_xyz it would be   |m| = {np.linalg.norm(m_abc):.3f}")
+print(f"  taken for m_uvw it would be   |m| = {np.linalg.norm(A @ m_abc):.3f}")
+gamma = np.radians(115)
+print(f"  from the cell angle           |m| = {np.sqrt(2 + 2 * np.cos(gamma)):.3f}")

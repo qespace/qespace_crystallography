@@ -138,9 +138,8 @@ holds for subagents and worktrees.
    `decisions/conventions/`. For this project they include at least: whether
    the reciprocal basis and Q·r carry 2π; the Cartesian frame attached to the
    direct and reciprocal basis, and UB; fractional (uvw, hkl) versus
-   Cartesian (xyz) coordinates; units (Å, Å⁻¹); space-group settings and
-   origin choices; magnetic-group notation (BNS, OG) and the sign of time
-   reversal. Don't pick one; a draft or a part marked `OPEN:` is not decided.
+   Cartesian (xyz) coordinates; units (Å, Å⁻¹); the sign of time reversal.
+   Don't pick one; a draft or a part marked `OPEN:` is not decided.
    When code, a reference code or the International Tables disagree, record
    the case as a strict `xfail` with the reason and ask.
 2. **Never invent a value silently.** No hard-coded physical constants,
@@ -151,12 +150,13 @@ holds for subagents and worktrees.
       Bilbao entry) next to the values;
    3. a value that is missing is reported as missing, not guessed.
 3. Every quantity in the API and in docstrings states its unit and its frame.
-4. **Conventions from elsewhere.** A convention drafted in the qespace
-   workspace, or taken from another project, is adopted here as a CONV of
-   this project, in its own words and numbering, with its test; it says where
-   it came from (`research:CONV-0001`, `lswt:CONV-0003`). Outside this
-   repository this project's IDs are cited as `crystallography:CONV-xxxx`.
-   Another project's conventions aren't binding here unless adopted.
+4. **Conventions from elsewhere.** A research convention of the qespace
+   workspace that this project follows is written here as a CONV of this
+   project, in its own words and numbering, with its test; the *Rationale*
+   cites it (`research:CONV-0001`) and says what is taken from it. A
+   convention of another package is never cited and isn't binding here.
+   Outside this repository this project's IDs are cited as
+   `crystallography:CONV-xxxx`.
 
 ## 5. Environment
 

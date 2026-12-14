@@ -4,8 +4,17 @@
 2. [x] Clean up pyproject.toml
 3. [x] Crawl over the package and finalize cleanup (`chore/trim-leftovers`,
    merged in `dfae0d7`). Open findings in `AUDIT.md`.
-4. [ ] Record the conventions the code follows as draft CONVs. **Now**, below.
-5. [ ] Fix the `AUDIT.md` findings the maintainer selects.
+4. [x] Record the conventions as CONVs (accepted 2026-12-14). ADR-0001 and
+   ADR-0002 stay drafts until they are implemented.
+5. [ ] Fix the `AUDIT.md` findings, in this order (proposed by the advisor; each
+   step gets its own *Now*, branch and OK):
+   1. decisions by the maintainer: the licence and the numpy floor with
+      `qespace_instrument` (A20); whether a lattice can be changed after it is
+      made (A19); how changed units and names are released (A10, ADR-0002);
+   2. lattice and orientation: A8, A9, A10, A18, A19, A26, A27, checked against the
+      numbers and the checks N1 to N7 of `INSTR2CRYSTALLOGRAPHY.md`;
+   3. symmetry: A13, A21 to A25, then ADR-0001 with its tests (A14 to A16);
+   4. names, atoms and bonds: ADR-0002, A11, A17, A28, A29.
 
 ## Now: extract the conventions as draft CONVs
 
@@ -27,36 +36,50 @@ how the code exposes it (names, arguments, shapes).
    `owner: qespace_crystallography`. The *Statement* is in physics terms
    only: no function, argument or array shape, so `A.T @ B = 2πI` is
    written as aᵢ·bⱼ = 2πδᵢⱼ.
-2. A CONV records what the code **does**, measured by running the public API
-   on cases where the alternatives give different numbers (e.g. a triclinic
-   lattice for frames). The *Rationale* says in a sentence that this is the
-   behaviour of the code at a given commit; the commands and numbers go in
-   the branch report, not in the CONV. What the docs say but the code does
-   not do is a finding for `AUDIT.md`, not a CONV.
+2. A CONV states the intended physics, not the state of the code. What the code
+   does is measured through the public API, on cases where the alternatives
+   give different numbers (e.g. a triclinic lattice); where it differs from the
+   CONV, that is a finding for `AUDIT.md`.
 3. Where the code leaves a choice open, or does two things, the CONV says so
    as `OPEN:`. The advisor proposes; the maintainer decides.
-4. No convention is adopted from the qespace workspace: none is drafted there
-   for this package yet (maintainer, 2026-12-11), so no CONV cites a
-   `research:` ID. Alternatives and references go in the *Rationale*.
+4. A CONV is compared with the conventions of other packages and of the
+   workspace; a difference is raised with the maintainer. It cites only a
+   research convention it follows (`research:CONV-xxxx`), once, in the
+   *Rationale*, saying what is taken from it, and can be understood without it.
+   It never cites a convention of another package (maintainer, 2026-12-14). Last compared by the QESPACE advisor on
+   2026-12-14.
 5. Every CONV is `status: draft`. Its test (CLAUDE.md 7.6) is written after
-   acceptance, by an implementer; the *Consequences* say what it must check.
+   acceptance, by an implementer. A CONV holds no test, no numbers from runs
+   and no state of the code; those go to `AUDIT.md`.
+6. A CONV stands alone: it cites no other CONV of this package, unless the
+   convention cannot be stated without it (maintainer, 2026-12-12).
+7. Where the maintainer has not chosen between alternatives, the draft has
+   an *Options* section: each option with its full consequences, the code's
+   current behaviour and the advisor's recommendation named.
+8. Wording: "lattice parameters", never "lattice constants": they change with
+   temperature and pressure (maintainer, 2026-12-12).
 
-### Candidates
+### State (2026-12-14)
 
-From the "Key conventions" table of `ARCHITECTURE.md` and the list in
-CLAUDE.md 4.1. Numbers are assigned in this order.
-
-| CONV | Physics | Known from the code |
+| Record | Content | Open |
 |---|---|---|
-| 0001 | Units: lengths, angles, Q | Å and degrees in `lattice_parameters` |
-| 0002 | 2π in the reciprocal basis and in Q·r | `A.T @ B = 2πI`, also triclinic |
-| 0003 | Cartesian frame of the direct and reciprocal basis; UB (`LatticeOriented`) | to measure: which axis `a` lies along, rows or columns |
-| 0004 | Coordinates: positions in uvw, reduced to [0, 1); moments in xyz | positions as `Fraction`, moments Cartesian |
-| 0005 | Symmetry operations: xyz notation, translation reduction, time reversal (±1, sign meaning), action on axial vectors | four-field strings, `+1` = no reversal |
-| 0006 | Space-group settings and origin choices; magnetic-group notation (BNS / OG) | to measure; expected `OPEN:` |
+| CONV-0001 | vectors as columns, matrices of vectors, rotations | |
+| CONV-0002 | units | |
+| CONV-0003 | 2π in the reciprocal basis (settled) | |
+| CONV-0004 | Cartesian frame of the crystal: a ∥ x, c* ∥ z (settled) | |
+| CONV-0005 | orientation U and UB | |
+| CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | |
+| ADR-0001 | exact arithmetic (chosen) | how decimals are read and special positions recognised, `AUDIT.md` A16 |
+| ADR-0002 | basis suffixes in names | the two meanings of `abc`; whether `mSymOp.str` stays; tried in the implementation before it is accepted |
 
-Not CONVs: atom ordering (`AUDIT.md` A1) and the hashing of operations are
-design, for ADRs once decided.
+No CONV, by the maintainer's decision or for lack of a use:
+- coordinates of atoms and moments: in CONV-0004, ADR-0001 and ADR-0002;
+- space-group settings, BNS and OG: an ADR when group tables are added;
+- spin against moment: held by another package, `AUDIT.md` A17;
+- propagation vector k and the sign of its phase: nothing here uses it; it
+  belongs to the package for spin waves, and returns here only if magnetic
+  structures with k are described by this package;
+- atom ordering (`AUDIT.md` A1) and hashing of operations: design.
 
 ### Commits
 
@@ -65,12 +88,12 @@ design, for ADRs once decided.
    adapted to this package: `owner: qespace_crystallography`, and the
    references to qespace_cft's ADR-0004 replaced by CLAUDE.md (CONV defines
    physics, ADR design). Nothing else changes in them.
-2. One commit per CONV, `docs(conv): draft CONV-000x <topic>`.
+2. One commit per CONV, then the revisions after the maintainer's review.
 3. `docs: point ARCHITECTURE.md to the conventions`: the "Key conventions"
    table goes; design notes that are not conventions stay.
 
-Stop and report after about 5 commits (CLAUDE.md 1.3.4); the rest follows on
-the same branch after the review.
+All are done. Left: the maintainer accepts the records (`status: accepted`) and
+merges the branch.
 
 ### Report
 
