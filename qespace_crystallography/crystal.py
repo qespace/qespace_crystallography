@@ -140,6 +140,13 @@ class Crystal(Lattice):
     ################################################################################
     # Functionalities
 
+    def replace(self, **changes):
+        '''Not for a crystal: its atoms and symmetry belong to its lattice.
+
+        Raises `TypeError`. Make a new `Crystal` with the changed parameters.'''
+        raise TypeError('A Crystal has no changed copy, since its atoms and symmetry belong to its lattice. '
+                        'Make a new Crystal.')
+
     # TODO atom that lives in a crystal has to have its symmetry operations saved
     def transform_atom(self, g: 'mSymOp', a: 'Atom') -> 'Atom':
         '''Transform atom `a` living in a crystal `self` by a symmetry operation `g`.

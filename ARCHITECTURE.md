@@ -11,7 +11,7 @@ layer of the qespace suite and depends on `numpy` only.
 ```
 qespace_crystallography/
 ├── atom.py                  # Atom: position, moment, spin, g-tensor
-├── lattice.py               # Lattice, LatticeOriented: coordinate transforms
+├── lattice.py               # Lattice, LatticeOriented: coordinate transforms, fixed once made
 ├── crystal.py               # Crystal(Lattice): atoms + MSG, generates full unit cell
 ├── config.py                # Global tolerances, override_tolerances(), NumericalToleranceError
 ├── symmetry/
@@ -45,8 +45,16 @@ Group[T: SymOp]  ←── group.py  (generic, Cayley-BFS)
 └── MSG  = Group[mSymOp]
 
 Lattice  ←── lattice.py
+├── LatticeOriented(Lattice)  ←── lattice.py  (orientation U of a mounted crystal)
 └── Crystal(Lattice)  ←── crystal.py  (atoms + MSG)
 ```
+
+A lattice is fixed once it is made (ADR-0003): no setters, matrices are handed out as read-only
+copies, and `replace` gives a changed copy. `Crystal.replace` raises `TypeError`.
+
+The conversions name both bases (ADR-0002): `uvw2xyz`, `hkl2xyz` and their inverses use the crystal
+frame, also for a mounted crystal; `LatticeOriented` adds `uvw2sample`, `hkl2sample` and their inverses
+for the sample frame. `abc2xyz` only reads published moments.
 
 ## Conventions and design decisions
 
@@ -65,7 +73,7 @@ The physics conventions are CONVs in `decisions/conventions/`, the design decisi
 | ADR-0002 | The basis of a vector is explicit in its name |
 | ADR-0003 | A lattice is fixed once it is made |
 
-Where the code doesn't follow them yet: `AUDIT.md` (A9, A10, A14 to A16, A21 to A24).
+Where the code doesn't follow them yet: `AUDIT.md` (A14 to A16, A21 to A24).
 
 Design of the code that no ADR records yet:
 
@@ -79,8 +87,9 @@ checked object against `config.tolerances.numeric` (default `1e-10`); below it c
 (logged at DEBUG on logger `Numerics`), above it raise `NumericalToleranceError` (a `ValueError`
 carrying `deviation`, `tolerance` and failing batch `indices`). Read the tolerance at call time,
 never as a default argument, so `config.tolerances.numeric = ...` and `override_tolerances(...)` apply.
-`config.tolerances.geometric` (`1e-5`) is reserved for comparing user-given positions and directions;
-existing `np.allclose` calls do not use it yet.
+`config.tolerances.geometric` (`1e-5`) is for comparing user-given positions and directions, such as
+the two reflections of an orientation or the distance from the scattering plane; existing
+`np.allclose` calls do not use it yet.
 
 ## Group theory layer (`symmetry/group.py`)
 
