@@ -254,15 +254,62 @@ def test_round_trips(cell, there, back):
         close(getattr(lattice, there)(getattr(lattice, back)(vectors)), vectors)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A26: xyz means the sample frame')
 def test_xyz_is_the_crystal_frame_of_a_mounted_crystal():
     mounted, lattice = LatticeOriented(CELL, orientation=(O1, O2)), Lattice(CELL)
     for name in ('uvw2xyz', 'xyz2uvw', 'hkl2xyz', 'xyz2hkl'):
         close(getattr(mounted, name)(HKLS), getattr(lattice, name)(HKLS))
 
 
+def test_sample_frame():
+    '''`hkl2sample` against R-UB, `uvw2sample` through Q·r, which no frame changes.'''
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+    np.testing.assert_allclose(mounted.hkl2sample(HKLS), np.array(HKLS) @ R_UB.T, rtol=0, atol=1e-8)
+    assert np.max(np.abs(mounted.hkl2sample(HKLS) - mounted.hkl2xyz(HKLS))) > 0.1
+    assert np.max(np.abs(mounted.uvw2sample(HKLS) - mounted.uvw2xyz(HKLS))) > 0.1
+
+    hkl, uvw = np.random.default_rng(3).uniform(-5, 5, size=(2, 50, 3))
+    phases = np.sum(mounted.hkl2sample(hkl) * mounted.uvw2sample(uvw), axis=-1)
+    close(phases, 2*np.pi*np.sum(hkl*uvw, axis=-1))
+
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_round_trips_of_the_sample_frame(cell):
+    vectors = np.random.default_rng(1).uniform(-5, 5, size=(50, 3))
+    mounted = LatticeOriented(cell, orientation=(O1, O2))
+    for there, back in [('uvw2sample', 'sample2uvw'), ('hkl2sample', 'sample2hkl')]:
+        close(getattr(mounted, back)(getattr(mounted, there)(vectors)), vectors)
+        close(getattr(mounted, there)(getattr(mounted, back)(vectors)), vectors)
+
+
+def test_published_moment_keeps_its_magnitude():
+    '''`abc2xyz`: components along unit vectors. As (u, v, w) or as Cartesian ones |m| is wrong.'''
+    m_xyz = Lattice(CELL).abc2xyz((1, 1, 0))
+    gamma = np.radians(115)
+    close(m_xyz, [1 + np.cos(gamma), np.sin(gamma), 0])
+    np.testing.assert_allclose(np.linalg.norm(m_xyz), 1.075, rtol=0, atol=6e-4)
+
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_abc2xyz(cell):
+    '''Scalar products of m from the angles of the cell; the same for a mounted crystal and in a crystal.'''
+    unit_metric = metric(cell) / np.outer(cell[:3], cell[:3])
+    m_abc = np.random.default_rng(4).uniform(-5, 5, size=(20, 3))
+    m_xyz = Lattice(cell).abc2xyz(m_abc)
+
+    close(m_xyz @ m_xyz.T, m_abc @ unit_metric @ m_abc.T)
+    close(Lattice(cell).xyz2uvw(m_xyz), m_abc / cell[:3])
+    close(LatticeOriented(cell, orientation=(O1, O2)).abc2xyz(m_abc), m_xyz)
+    close(Crystal(cell, MSG=MSG.from_xyz_strings(['x, y, z, +1']), atoms=[]).abc2xyz(m_abc), m_xyz)
+
+
+def test_lengths_and_angles():
+    lattice = Lattice(CELL)
+    assert lattice.lengths == CELL[:3] == (lattice.a, lattice.b, lattice.c)
+    assert lattice.angles == CELL[3:] == (lattice.alpha, lattice.beta, lattice.gamma)
+
+
 ARRAY_METHODS = ['uvw2xyz', 'xyz2uvw', 'hkl2xyz', 'xyz2hkl', 'get_Q', 'get_dspacing',
-                 'is_in_scattering_plane']
+                 'abc2xyz', 'uvw2sample', 'sample2uvw', 'hkl2sample', 'sample2hkl', 'is_in_scattering_plane']
 
 @pytest.mark.parametrize('name', ARRAY_METHODS)
 @pytest.mark.parametrize('shape', [(3,), (5, 3), (3, 3), (2, 4, 3)])
@@ -334,13 +381,22 @@ def test_angles_that_do_not_exist():
 # Scattering plane
 
 @pytest.mark.parametrize('scale', [1e-3, 1, 1e3])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A27: z < 0 counts as in the plane')
 def test_scattering_plane(scale):
     '''|z| relative to |Q|: the length of Q does not matter. Q = 0 is in the plane.'''
     mounted = LatticeOriented(CELL, orientation=(O1, O2))
     points = scale * np.array([(1, 1, 0), (-1, 2, 1), (1, -2, -1), (0, 0, 0), (1, 0, 0), (-1, 0, 0)])
 
     assert mounted.is_in_scattering_plane(points).tolist() == [True]*4 + [False]*2
+
+
+def test_scattering_plane_tolerance():
+    '''`tolerances.geometric` is the largest |z|/|Q| in the plane, on both sides, read at call time.'''
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+    points = mounted.sample2hkl([(2, 1, sign*np.sqrt(5)*ratio) for ratio in (0.9e-5, 1.1e-5) for sign in (1, -1)])
+
+    assert mounted.is_in_scattering_plane(points).tolist() == [True, True, False, False]
+    with config.override_tolerances(geometric=1e-4):
+        assert mounted.is_in_scattering_plane(points).all()
 
 
 #########################################################################################
@@ -432,14 +488,9 @@ def test_returned_values_cannot_change_the_lattice(make):
     lattice = make()
     before = public_values(lattice)
     for name, value in before.items():
-        if value.shape == (3, 3) or name == 'lattice_parameters':
+        if value.ndim:
             with pytest.raises((TypeError, ValueError)):
                 getattr(lattice, name)[0] = 99
-        elif value.ndim:
-            try:
-                getattr(lattice, name)[0] = 99
-            except (TypeError, ValueError):
-                pass                            # refused, or an own copy of the caller
     assert_unchanged(lattice, before)
 
 

@@ -52,6 +52,10 @@ Lattice  ←── lattice.py
 A lattice is fixed once it is made (ADR-0003): no setters, matrices are handed out as read-only
 copies, and `replace` gives a changed copy. `Crystal.replace` raises `TypeError`.
 
+The conversions name both bases (ADR-0002): `uvw2xyz`, `hkl2xyz` and their inverses use the crystal
+frame, also for a mounted crystal; `LatticeOriented` adds `uvw2sample`, `hkl2sample` and their inverses
+for the sample frame. `abc2xyz` only reads published moments.
+
 ## Conventions and design decisions
 
 The physics conventions are CONVs in `decisions/conventions/`, the design decisions ADRs in
@@ -84,7 +88,8 @@ checked object against `config.tolerances.numeric` (default `1e-10`); below it c
 carrying `deviation`, `tolerance` and failing batch `indices`). Read the tolerance at call time,
 never as a default argument, so `config.tolerances.numeric = ...` and `override_tolerances(...)` apply.
 `config.tolerances.geometric` (`1e-5`) is for comparing user-given positions and directions, such as
-the two reflections of an orientation; existing `np.allclose` calls do not use it yet.
+the two reflections of an orientation or the distance from the scattering plane; existing
+`np.allclose` calls do not use it yet.
 
 ## Group theory layer (`symmetry/group.py`)
 

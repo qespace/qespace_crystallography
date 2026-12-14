@@ -30,6 +30,23 @@ crystal = Crystal(lattice_parameters=(4, 4, 10, 90, 90, 90),   # a, b, c in Å; 
 crystal.A                                                       # direct basis, 3x3
 ```
 
+A lattice alone, and mounted on an instrument. Both are fixed once made, `replace` gives a changed copy:
+
+```python
+from qespace_crystallography.lattice import Lattice, LatticeOriented
+
+lattice = Lattice((4, 5, 7, 85, 100, 115))                      # Å, degrees
+warmer = lattice.replace(a=4.02)
+m_xyz = lattice.abc2xyz((1, 1, 0))                              # a published moment, crystal frame
+
+# (1, 1, 0) along +x of the sample frame, (-1, 2, 1) in its xy plane with y > 0
+mounted = LatticeOriented((4, 5, 7, 85, 100, 115), orientation=((1, 1, 0), (-1, 2, 1)))
+mounted.hkl2xyz((1, 0, 0))                                      # crystal frame, 1/Å, with the 2π
+mounted.hkl2sample((1, 0, 0))                                   # sample frame, UB (h, k, l)
+mounted.is_in_scattering_plane((1, 0, 0))                       # False
+turned = mounted.replace(orientation=((0, 0, 1), (1, 1, 0)))
+```
+
 ## Compatibility
 
 Declared in `pyproject.toml`: Python `>=3.9`, numpy `>=1.23.3`.

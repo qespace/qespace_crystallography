@@ -14,7 +14,8 @@ Numerical tolerances
     Tolerance for comparing positions and directions given by the user,
     e.g. fractional coordinates `0.3333`. Used for the orientation of a
     mounted crystal: the sine of the angle between its two reflections,
-    and the deviation of a given matrix U from a rotation.
+    and the deviation of a given matrix U from a rotation; and for the
+    scattering plane: |z| relative to |Q|.
     Default 1e-5.
 
 Functions read the tolerances at call time, so changes apply immediately::

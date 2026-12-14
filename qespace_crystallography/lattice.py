@@ -9,8 +9,8 @@ of coordinate system transformations.
 
 LatticeOriented
 -------------------
-`Lattice` equipped with orientation. All coordinate transformations
-are now including the orientation of the lattice.
+`Lattice` equipped with orientation. Adds the coordinate transformations
+to the sample frame; `xyz` stays the crystal frame.
 """
 import numpy as np
 
@@ -97,10 +97,8 @@ class Lattice(object):
     alpha
     beta
     gamma
-    abc
-    abg
-    abg_rad
-    lattice_type
+    lengths
+    angles
     A
     B
     G
@@ -291,42 +289,14 @@ class Lattice(object):
         return self._lattice_parameters[5]
 
     @property
-    def abc(self):
-        """Lattice parameters in Angstroem"""
+    def lengths(self) -> tuple[float, ...]:
+        """Lattice lengths `(a, b, c)` in Angstrom."""
         return self._lattice_parameters[:3]
-    
+
     @property
-    def abg(self):
-        """Lattice angles in degrees."""
+    def angles(self) -> tuple[float, ...]:
+        """Lattice angles `(alpha, beta, gamma)` in degrees."""
         return self._lattice_parameters[3:]
-    
-    @property
-    def abg_rad(self):
-        """Lattice angles in radians."""
-        return np.radians(self._lattice_parameters[3:])
-
-    @property
-    def lattice_type(self):
-        """Type of lattice determined by the provided lattice constants and angles"""
-
-        if len(np.unique(self.abc)) == 3 and len(np.unique(self.abg)) == 3:
-            return 'triclinic'
-        elif len(np.unique(self.abc)) == 3 and self.abg[1] != 90 and np.all(np.array(self.abg)[:3:2] == 90):
-            return 'monoclinic'
-        elif len(np.unique(self.abc)) == 3 and np.all(np.array(self.abg) == 90):
-            return 'orthorhombic'
-        elif len(np.unique(self.abc)) == 1 and len(np.unique(self.abg)) == 1 and np.all(
-                        np.array(self.abg) < 120) and np.all(np.array(self.abg) != 90):
-            return 'rhombohedral'
-        elif len(np.unique(self.abc)) == 2 and self.abc[0] == self.abc[1] and np.all(np.array(self.abg) == 90):
-            return 'tetragonal'
-        elif len(np.unique(self.abc)) == 2 and self.abc[0] == self.abc[1] and np.all(np.array(self.abg)[0:2] == 90) and \
-                        self.abg[2] == 120:
-            return 'hexagonal'
-        elif len(np.unique(self.abc)) == 1 and np.all(np.array(self.abg) == 90):
-            return 'cubic'
-        else:
-            raise ValueError('Provided lattice constants and angles do not resolve to a valid Bravais lattice')
 
     @property
     def volume(self) -> float:
@@ -402,6 +372,30 @@ class Lattice(object):
             Miller indices or list of Miller indices.
         '''
         return np.einsum('ij,...j', np.linalg.inv(self.B), xyz)
+
+    @ensure_shape(abc=(...,3))
+    def abc2xyz(self, abc: Sequence[float]) -> np.ndarray[float]:
+        '''
+        Calculate Cartesian components in the crystal frame from components along unit vectors
+        parallel to a, b, c, the form in which magnetic moments are published (magnetic CIF files).
+
+        These are not the fractional coordinates (u,v,w), which count in units of a, b and c.
+
+        Parameters
+        ----------
+        abc : array_like, (...,3)
+            Components along a/|a|, b/|b|, c/|c|, in any unit, such as mu_B.
+
+        Returns
+        -------
+        xyz : ndarray, (...,3)
+            Cartesian components in the crystal frame, in the same unit.
+
+        Examples
+        --------
+        >>> m_xyz = lattice.abc2xyz((1, 1, 0))
+        '''
+        return np.einsum('ij,...j', self._A / self.lengths, abc)
     
     #################################################################################################
     # Functionalities
@@ -785,78 +779,93 @@ class LatticeOriented(Lattice):
     #################################################################################################
     # Coordinate transforms
     
+    # The `xyz` conversions are those of `Lattice`: `xyz` is always the crystal frame.
+
     @ensure_shape(uvw=(...,3))
-    def uvw2xyz(self, uvw: Sequence[float]) -> np.ndarray[float]:
+    def uvw2sample(self, uvw: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate direct cartesian coordinates [x,y,z] from direct lattice coordinates [u,v,w].
-        
-        Parameters:
-            uvw : array_like
-                Crystal coordinates or list of crystal coordinates
-                
-        Returns: ndarray
-            Vector in real space or list of vectors in real space.
-        '''       
-        return np.einsum('ij,...j', self.UA, uvw)
-    
-    @ensure_shape(xyz=(...,3))
-    def xyz2uvw(self, xyz: Sequence[float]) -> np.ndarray[float]:
+        Calculate Cartesian coordinates in the sample frame from direct lattice coordinates (u,v,w).
+
+        Parameters
+        ----------
+        uvw : array_like, (...,3)
+            Fractional coordinates.
+
+        Returns
+        -------
+        r_sample : ndarray, (...,3)
+            UA (u,v,w), in Angstrom.
         '''
-        Calculate the direct lattice coordinates [u,v,w] based on the direct cartesian coordinates [x,y,z].
-        
-        Parameters:
-            xyz: array_like
-                Direct space coordinates or list of thereof.
-                
-        Returns: ndarray
-            Crystal coordinates.
-        '''       
-        return np.einsum('ij,...j', np.linalg.inv(self.UA), xyz)
+        return np.einsum('ij,...j', self._UA, uvw)
+
+    @ensure_shape(sample=(...,3))
+    def sample2uvw(self, sample: Sequence[float]) -> np.ndarray[float]:
+        '''
+        Calculate direct lattice coordinates (u,v,w) from Cartesian coordinates in the sample frame.
+
+        Parameters
+        ----------
+        sample : array_like, (...,3)
+            Direct-space vector in the sample frame, in Angstrom.
+
+        Returns
+        -------
+        uvw : ndarray, (...,3)
+            Fractional coordinates.
+        '''
+        return np.einsum('ij,...j', np.linalg.inv(self._UA), sample)
 
     @ensure_shape(hkl=(...,3))
-    def hkl2xyz(self, hkl: Sequence[float]) -> np.ndarray[float]:
+    def hkl2sample(self, hkl: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate reciprocal cartesian coordinates (kx,ky,kz) based on the reciprocal lattice coordinates (h,k,l).
-                     
+        Calculate Cartesian coordinates in the sample frame from reciprocal lattice coordinates (h,k,l).
+
+        Parameters
+        ----------
+        hkl : array_like, (...,3)
+            Reciprocal lattice coordinates, integers or not.
+
+        Returns
+        -------
+        Q_sample : ndarray, (...,3)
+            UB (h,k,l), in 1/Angstrom, with the 2pi.
+        '''
+        return np.einsum('ij,...j', self._UB, hkl)
+
+    @ensure_shape(sample=(...,3))
+    def sample2hkl(self, sample: Sequence[float]) -> np.ndarray[float]:
+        '''
+        Calculate reciprocal lattice coordinates (h,k,l) from Cartesian coordinates in the sample frame.
+
+        Parameters
+        ----------
+        sample : array_like, (...,3)
+            Reciprocal-space vector in the sample frame, in 1/Angstrom, with the 2pi.
+
+        Returns
+        -------
+        hkl : ndarray, (...,3)
+            Reciprocal lattice coordinates.
+        '''
+        return np.einsum('ij,...j', np.linalg.inv(self._UB), sample)
+
+    #################################################################################################
+
+    @ensure_shape(hkl=(...,3))
+    def is_in_scattering_plane(self, hkl: Sequence[float]) -> Union[bool, np.ndarray]:
+        '''
+        Test whether the given hkl is in the scattering plane, i.e. the `xy` plane of the sample frame.
+
         Parameters
         ----------
         hkl : array_like, (...,3)
             Reciprocal lattice coordinates.
-                
-        Returns
-        ------- 
-        Qxyz: ndarray, (...,3)
-            Vector in reciprocal space or list of vectors in reciprocal space.
-        '''        
-        return  np.einsum('ij,...j', self.UB, hkl)
-        
-    @ensure_shape(xyz=(...,3))
-    def xyz2hkl(self, xyz: Sequence[float]) -> np.ndarray[float]:
-        '''
-        Calculate the reciprocal lattice coordinates (h,k,l) from the reciprocal cartesian coordinates (kx,ky,kz).
-        
-        Parameters
-        ----------
-        xyz : array_like, (...,3)
-            Reciprocal space coordinates or list of thereof.
-                
+
         Returns
         -------
-        Qhkl: ndarray, (...,3)
-            Miller indices or list of Miller indices.
+        in_plane : bool or ndarray of bool, (...)
+            True where |z| of Q_sample is at most `config.tolerances.geometric` times |Q|.
+            Q = 0 is in the plane.
         '''
-        return np.einsum('ij,...j', np.linalg.inv(self.UB), xyz)
-        
-    #################################################################################################
-        
-    @ensure_shape(hkl=(...,3))
-    def is_in_scattering_plane(self, hkl: Sequence[float]) -> bool:
-        '''
-        Test whether the given hkl is in the scattering plane i.e. `xy` plane.
-        '''
-        # XY is the scattering plane, to be in the scattering plane the z component must be small.
-        v = self.hkl2xyz(hkl)
-        # v = v/linalg.norm(v)
-        
-        return v[...,2] < 1e-7
-    
+        Q_sample = self.hkl2sample(hkl)
+        return np.abs(Q_sample[..., 2]) <= config.tolerances.geometric * np.linalg.norm(Q_sample, axis=-1)
