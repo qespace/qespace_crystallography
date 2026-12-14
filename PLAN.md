@@ -5,7 +5,15 @@
 3. [x] Crawl over the package and finalize cleanup (`chore/trim-leftovers`,
    merged in `dfae0d7`). Open findings in `AUDIT.md`.
 4. [ ] Record the conventions the code follows as draft CONVs. **Now**, below.
-5. [ ] Fix the `AUDIT.md` findings the maintainer selects.
+5. [ ] Fix the `AUDIT.md` findings, in this order (proposed by the advisor; each
+   step gets its own *Now*, branch and OK):
+   1. decisions by the maintainer: the licence and the numpy floor with
+      `qespace_instrument` (A20); whether a lattice can be changed after it is
+      made (A19); how changed units and names are released (A10, ADR-0002);
+   2. lattice and orientation: A8, A9, A10, A18, A19, checked against the
+      numbers and the checks N1 to N7 of `INSTR2CRYSTALLOGRAPHY.md`;
+   3. symmetry: A13, A21 to A25, then ADR-0001 with its tests (A14 to A16);
+   4. names and atoms: ADR-0002, A11, A17.
 
 ## Now: extract the conventions as draft CONVs
 
@@ -27,12 +35,10 @@ how the code exposes it (names, arguments, shapes).
    `owner: qespace_crystallography`. The *Statement* is in physics terms
    only: no function, argument or array shape, so `A.T @ B = 2πI` is
    written as aᵢ·bⱼ = 2πδᵢⱼ.
-2. A CONV records what the code **does**, measured by running the public API
-   on cases where the alternatives give different numbers (e.g. a triclinic
-   lattice for frames). The *Rationale* says in a sentence that this is the
-   behaviour of the code at a given commit; the commands and numbers go in
-   the branch report, not in the CONV. What the docs say but the code does
-   not do is a finding for `AUDIT.md`, not a CONV.
+2. A CONV states the intended physics, not the state of the code. What the code
+   does is measured through the public API, on cases where the alternatives
+   give different numbers (e.g. a triclinic lattice); where it differs from the
+   CONV, that is a finding for `AUDIT.md`.
 3. Where the code leaves a choice open, or does two things, the CONV says so
    as `OPEN:`. The advisor proposes; the maintainer decides.
 4. Where another package or a research convention already holds the same
@@ -54,13 +60,13 @@ how the code exposes it (names, arguments, shapes).
 
 | Record | Content | Open |
 |---|---|---|
-| CONV-0001 | vectors as columns, matrices of vectors, rotations | chapters to check |
+| CONV-0001 | vectors as columns, matrices of vectors, rotations | |
 | CONV-0002 | units | |
-| CONV-0003 | 2π in the reciprocal basis (settled) | chapter to check |
-| CONV-0004 | Cartesian frame of the crystal | a ∥ x or a* ∥ x |
+| CONV-0003 | 2π in the reciprocal basis (settled) | |
+| CONV-0004 | Cartesian frame of the crystal: a ∥ x, c* ∥ z (settled) | |
 | CONV-0005 | orientation U and UB | |
-| CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | references to check |
-| ADR-0001 | exact arithmetic (chosen) | how decimals are read, `AUDIT.md` A16 |
+| CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | |
+| ADR-0001 | exact arithmetic (chosen) | how decimals are read and special positions recognised, `AUDIT.md` A16 |
 | ADR-0002 | basis suffixes in names | name of the coordinate triplets |
 
 No CONV, by the maintainer's decision or for lack of a use:
@@ -83,7 +89,8 @@ No CONV, by the maintainer's decision or for lack of a use:
 3. `docs: point ARCHITECTURE.md to the conventions`: the "Key conventions"
    table goes; design notes that are not conventions stay.
 
-Commit 3 is left, once CONV-0004 is settled.
+All are done. Left: the maintainer accepts the records (`status: accepted`) and
+merges the branch.
 
 ### Report
 
