@@ -35,11 +35,13 @@ how the code exposes it (names, arguments, shapes).
    not do is a finding for `AUDIT.md`, not a CONV.
 3. Where the code leaves a choice open, or does two things, the CONV says so
    as `OPEN:`. The advisor proposes; the maintainer decides.
-4. No convention is adopted from the qespace workspace: none is drafted there
-   for this package yet (maintainer, 2026-12-11), so no CONV cites a
-   `research:` ID. Alternatives and references go in the *Rationale*.
+4. Where another package or a research convention already holds the same
+   rule, the CONV agrees with it and cites its ID, or says why not. Checked by
+   the QESPACE advisor on 2026-12-14 for `instrument:`, `cft:` and
+   `research:`.
 5. Every CONV is `status: draft`. Its test (CLAUDE.md 7.6) is written after
-   acceptance, by an implementer; the *Consequences* say what it must check.
+   acceptance, by an implementer. A CONV holds no test, no numbers from runs
+   and no state of the code; those go to `AUDIT.md`.
 6. A CONV stands alone: it cites no other CONV of this package, unless the
    convention cannot be stated without it (maintainer, 2026-12-12).
 7. Where the maintainer has not chosen between alternatives, the draft has
@@ -48,23 +50,27 @@ how the code exposes it (names, arguments, shapes).
 8. Wording: "lattice parameters", never "lattice constants": they change with
    temperature and pressure (maintainer, 2026-12-12).
 
-### Candidates
+### State (2026-12-14)
 
-From the "Key conventions" table of `ARCHITECTURE.md` and the list in
-CLAUDE.md 4.1. Numbers are assigned in this order.
-
-| CONV | Physics | Known from the code |
+| Record | Content | Open |
 |---|---|---|
-| 0001 | Vectors and matrices of vectors (adapted from qespace_cft:CONV-0002, read on the maintainer's one-time allowance) | basis vectors as columns, `xyz = A uvw` |
-| 0002 | Units: lengths, angles, Q, magnetic moments | Å and degrees in `lattice_parameters` |
-| 0003 | 2π in the reciprocal basis and in Q·r | `A.T @ B = 2πI`, also triclinic |
-| 0004 | Cartesian frame of the direct and reciprocal basis; UB (`LatticeOriented`) | a ∥ x, b in xy, c* ∥ z |
-| 0005 | Coordinates: positions in uvw, reduced to [0, 1); moments in xyz | positions as `Fraction`, moments Cartesian |
-| 0006 | Symmetry operations: xyz notation, translation reduction, time reversal (±1, sign meaning), action on axial vectors | four-field strings, `+1` = no reversal |
-| 0007 | Space-group settings and origin choices; magnetic-group notation (BNS / OG) | to measure; expected `OPEN:` |
+| CONV-0001 | vectors as columns, matrices of vectors, rotations | chapters to check |
+| CONV-0002 | units | |
+| CONV-0003 | 2π in the reciprocal basis (settled) | chapter to check |
+| CONV-0004 | Cartesian frame of the crystal | a ∥ x or a* ∥ x |
+| CONV-0005 | orientation U and UB | |
+| CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | references to check |
+| ADR-0001 | exact arithmetic (chosen) | how decimals are read, `AUDIT.md` A16 |
+| ADR-0002 | basis suffixes in names | name of the coordinate triplets |
 
-Not CONVs: atom ordering (`AUDIT.md` A1) and the hashing of operations are
-design, for ADRs once decided.
+No CONV, by the maintainer's decision or for lack of a use:
+- coordinates of atoms and moments: in CONV-0004, ADR-0001 and ADR-0002;
+- space-group settings, BNS and OG: an ADR when group tables are added;
+- spin against moment: held by another package, `AUDIT.md` A17;
+- propagation vector k and the sign of its phase: nothing here uses it; it
+  belongs to the package for spin waves, and returns here only if magnetic
+  structures with k are described by this package;
+- atom ordering (`AUDIT.md` A1) and hashing of operations: design.
 
 ### Commits
 
@@ -73,12 +79,11 @@ design, for ADRs once decided.
    adapted to this package: `owner: qespace_crystallography`, and the
    references to qespace_cft's ADR-0004 replaced by CLAUDE.md (CONV defines
    physics, ADR design). Nothing else changes in them.
-2. One commit per CONV, `docs(conv): draft CONV-000x <topic>`.
+2. One commit per CONV, then the revisions after the maintainer's review.
 3. `docs: point ARCHITECTURE.md to the conventions`: the "Key conventions"
    table goes; design notes that are not conventions stay.
 
-Stop and report after about 5 commits (CLAUDE.md 1.3.4); the rest follows on
-the same branch after the review.
+Commit 3 is left, once CONV-0004 is settled.
 
 ### Report
 
