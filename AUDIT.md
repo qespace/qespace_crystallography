@@ -303,7 +303,8 @@ Run at `9c8de02`, through the public API.
 - Evidence: cubic, a = 4 Å, o₁ = (0, 1, 0), o₂ = (1, 0, 0): (0, 1, 0) gives
   (0, 1.571, 0) Å⁻¹ in `Lattice` and (1.571, 0, 0) in `LatticeOriented`. The
   docstrings are the same.
-- Fix: ADR-0002, gap G3: separate names for the sample frame.
+- Fix: ADR-0002: `_xyz` is always the crystal frame, the sample frame gets its
+  own conversions.
 
 **A27. `is_in_scattering_plane` accepts every point below the plane.** *rule broken*, CLAUDE.md 6.8; a bug.
 - Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0): (0, 0, 1) gives
@@ -325,6 +326,14 @@ Run at `9c8de02`, through the public API.
 - Likely cause: the range of cells comes from dmax/a, dmax/b, dmax/c, not from
   the spacing of the planes, and it is one cell shorter on the positive side.
 - Fix: the range from the plane spacings, with a direct count as the test.
+
+**A30. No name says which cell fractional components belong to.** *suggestion*, parked.
+- Place: ADR-0002, gap G4 of `examples/adr_0002_names.md`.
+- Evidence: (½, 0, 0) of a parent cell and (1, 0, 0) of a cell doubled along a
+  are the same Q, and both would be called `Q_hkl`. The package has no
+  conversion between cells yet, so nothing is ambiguous today.
+- Reconsider when related cells are implemented (maintainer, 2026-12-14). The
+  advisor's proposal then: the cell as a word in front, `parent_Q_hkl`.
 
 ### Known, not yet reviewed in detail
 
