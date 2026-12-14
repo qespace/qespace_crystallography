@@ -1,8 +1,8 @@
 """The names of ADR-0002 on one crystal, from atoms to the instrument.
 
-A mock-up for the maintainer's decision, not an API. The names on the left are
-those of ADR-0002 with the proposals G1 to G6 of `adr_0002_names.md`; the
-calculation is plain numpy on the matrices A and B of the package.
+Status: mock. The names on the left are those of ADR-0002, the cases G1 to G6 are
+in `adr_0002_names.md`. The package doesn't have these names yet, so the
+calculation is plain numpy on its matrices A and B.
 
 Relies on the drafts CONV-0001 to CONV-0006. Run with
 `uv run python examples/adr_0002_names.py`.
@@ -57,19 +57,18 @@ R_lab = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 show("Q_lab", R_lab @ U @ Q_xyz, "1/A", "belongs to the instrument package")
 
 print("A magnetic moment, as published in a magnetic CIF file")
-m_abc = np.array([3.0, 3.0, 0.0])                # along unit vectors (G5)
-D = np.diag([4, 5, 7])
-m_xyz = A @ np.linalg.inv(D) @ m_abc
-show("m_abc", m_abc, "mu_B", "unit vectors along a, b, c")
-show("m_xyz", m_xyz, "mu_B", f"crystal frame, |m| = {np.linalg.norm(m_xyz):.3f}")
+
+
+def abc2xyz(v_abc):
+    """Components along unit vectors parallel to a, b, c to the crystal frame."""
+    return A @ (np.asarray(v_abc) / np.linalg.norm(A, axis=0))
+
+
+m_abc = np.array([1.0, 1.0, 0.0])
+m_xyz = abc2xyz(m_abc)                           # planned: lattice.abc2xyz(m_abc)
+show("m_abc", m_abc, "mu_B", "only to read it")
+show("m_xyz", m_xyz, "mu_B", f"what the atom stores, |m| = {np.linalg.norm(m_xyz):.3f}")
 print(f"  taken for m_xyz it would be   |m| = {np.linalg.norm(m_abc):.3f}")
 print(f"  taken for m_uvw it would be   |m| = {np.linalg.norm(A @ m_abc):.3f}")
-
-print("The same point in two cells (G4)")
-P = np.diag([2, 1, 1])                           # magnetic cell: 2a, b, c
-parent_Q_hkl = np.array([0.5, 0, 0])
-magnetic_Q_hkl = P.T @ parent_Q_hkl
-show("parent_Q_hkl", parent_Q_hkl, "", "cell a, b, c")
-show("magnetic_Q_hkl", magnetic_Q_hkl, "", "cell 2a, b, c: the same Q")
-print("  same Q_xyz before turning the frame:",
-      np.allclose(B @ parent_Q_hkl, 2 * np.pi * np.linalg.inv(A @ P).T @ magnetic_Q_hkl))
+gamma = np.radians(115)
+print(f"  from the cell angle           |m| = {np.sqrt(2 + 2 * np.cos(gamma)):.3f}")
