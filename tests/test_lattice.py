@@ -30,8 +30,6 @@ R_UB = np.array([[ 1.541866812,  1.107158617, 0.084070470],
 NAMES = ('a', 'b', 'c', 'alpha', 'beta', 'gamma')
 HKLS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 2, -1), (-3, 1, 2), (0.5, 0, 1.25)]
 
-A9 = pytest.mark.xfail(strict=True, raises=AssertionError, reason='A9: o2 leaves the plane')
-
 
 #########################################################################################
 # Independent calculations, from the lattice parameters alone
@@ -144,7 +142,6 @@ def test_CONV_0004_crystal_frame(cell):
     assert abs(B[2, 1]) > 0.01 * np.linalg.norm(B[:, 1])
 
 
-@A9
 def test_CONV_0005_reference_UB():
     '''R-UB with the signs of all components. (UB)^T UB holds for a wrong U too.'''
     mounted = LatticeOriented(CELL, orientation=(O1, O2))
@@ -155,10 +152,10 @@ def test_CONV_0005_reference_UB():
 
 @pytest.mark.parametrize('hkl, Q, phi, z', [
     (( 1,  1,  0),   2.649025,    0,      0),
-    pytest.param((-1,  2,  1),   2.644845,   73.3792, 0,        marks=A9),
-    pytest.param(( 1, -2, -1),   2.644845, -106.6208, 0,        marks=A9),
-    pytest.param(( 1,  0,  0),   1.753431,  -26.8589, 0.295723, marks=A9),
-    pytest.param((0.5, 0, 1.25), 1.539387,   -9.7579, 1.256823, marks=A9)])
+    ((-1,  2,  1),   2.644845,   73.3792, 0),
+    (( 1, -2, -1),   2.644845, -106.6208, 0),
+    (( 1,  0,  0),   1.753431,  -26.8589, 0.295723),
+    ((0.5, 0, 1.25), 1.539387,   -9.7579, 1.256823)])
 def test_CONV_0005_reference_points(hkl, Q, phi, z):
     '''The table of R-UB; tolerances are half of its last digit.'''
     Q_sample = LatticeOriented(CELL, orientation=(O1, O2)).UB @ hkl
@@ -187,7 +184,6 @@ def reflection_pairs(cell):
 
 
 @pytest.mark.parametrize('cell', CELLS)
-@A9
 def test_CONV_0005_two_reflections_fix_U(cell):
     '''o1 along +x, o2 in the xy plane with y > 0, U a proper rotation.'''
     for o1, o2 in reflection_pairs(cell):
@@ -201,7 +197,6 @@ def test_CONV_0005_two_reflections_fix_U(cell):
         close(np.linalg.det(mounted.U), 1)
 
 
-@A9
 def test_CONV_0005_reversed_reflections():
     '''-o1 and -o2 turn the crystal by 180° about z, -o2 alone by 180° about x.'''
     o1, o2 = np.array(O1), np.array(O2)
@@ -229,6 +224,22 @@ def test_CONV_0005_orientation_from_U():
     close(mounted.U, U)
     close(mounted.UA, U @ lattice.A)
     close(mounted.UB, U @ lattice.B)
+
+
+def test_rounded_U_keeps_the_length_of_Q():
+    '''U typed with six digits is a rotation within `tolerances.geometric`; the nearest one is used.'''
+    U = np.round(LatticeOriented(CELL, orientation=(O1, O2)).U, 6)
+    mounted = LatticeOriented(CELL, orientation=U)
+
+    np.testing.assert_allclose(mounted.U, U, rtol=0, atol=2e-6)
+    close(mounted.U.T @ mounted.U, np.eye(3))
+    close(np.linalg.norm(mounted.UB @ np.transpose(HKLS), axis=0), mounted.get_Q(HKLS))
+
+
+@pytest.mark.parametrize('scale', [1e-200, 1e-3, 1e200])
+def test_only_the_directions_of_the_reflections_matter(scale):
+    mounted = LatticeOriented(CELL, orientation=(scale*np.array(O1), 2*np.array(O2)))
+    np.testing.assert_allclose(mounted.UB, R_UB, rtol=0, atol=1e-8)
 
 
 #########################################################################################
@@ -369,18 +380,18 @@ def test_bad_lattice_parameters(cell, cause):
     (((1, 1, 0), (0, 0, 0)), 'zero'),
     (((1, 1, 0), (np.nan, 0, 1)), 'finite'),
     (((np.inf, 1, 0), (0, 0, 1)), 'finite'),
-    pytest.param(np.diag([1, 1, -1]), 'rotation', marks=pytest.mark.xfail(
-        strict=True, raises=pytest.fail.Exception, reason='A18: accepted')),
+    (np.diag([1, 1, -1]), 'rotation'),
+    (-np.eye(3), 'rotation'),
+    (2*np.eye(3), 'rotation'),
+    ([[1, 0.1, 0], [0, 1, 0], [0, 0, 1]], 'rotation'),
+    ([[1, 1e-4, 0], [-1e-4, 1, 0], [1e-4, 0, 1]], 'rotation'),
+    ((0, 0, 1), 'One reflection'),
+    ((1, 2), 'shape'),
+    (np.ones((3, 2)), 'shape'),
+    (np.ones((1, 2, 3)), 'shape'),
 ])
 def test_bad_orientation(orientation, cause):
     with pytest.raises(ValueError, match=cause):
-        LatticeOriented(CELL, orientation=orientation)
-
-
-@pytest.mark.parametrize('orientation', [
-    2*np.eye(3), [[1, 0.1, 0], [0, 1, 0], [0, 0, 1]], (1, 2), np.ones((3, 2)), np.ones((1, 2, 3))])
-def test_orientation_that_is_no_rotation(orientation):
-    with pytest.raises(ValueError):
         LatticeOriented(CELL, orientation=orientation)
 
 

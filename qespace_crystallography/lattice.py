@@ -15,7 +15,6 @@ are now including the orientation of the lattice.
 import numpy as np
 
 from . import config
-from .utils import linalg
 from .utils.arrays import ensure_shape
 
 from typing import Sequence, Union
@@ -664,14 +663,16 @@ class LatticeOriented(Lattice):
         
         orientation : None
             Identity matrix
-        orientation : hkl_tuple
-            The chosen hkl is put perpendicular to the scattering plane, i.e. along the `z` axis.
         orientation : (hkl1_tuple, hkl2_tuple)
-            hkl1 is put along the `x` axis and hkl2 in the `xy` plane.
+            hkl1 is put along `+x` and hkl2 in the `xy` plane, with `y > 0`. Only their
+            directions matter.
         orientation : ndarray(3,3)
-            U is given directly as an argument.
+            U is given directly as an argument. It must be a proper rotation within
+            `config.tolerances.geometric`; the nearest exact rotation is used, so that
+            rounded components don't change |Q|.
 
-        Raises `ValueError` if the two hkl are parallel or zero, or if a value is not finite.
+        Raises `ValueError` if the two hkl are parallel or zero, if U is not a proper rotation,
+        or if a value is not finite. One reflection alone doesn't fix the orientation.
         '''
         # Initialize lattice parameters from the parent
         super().__init__(lattice_pars=lattice_pars)
@@ -733,69 +734,37 @@ class LatticeOriented(Lattice):
         return rr
         
     def _constructU(self, orientation: Union[None, np.ndarray]) -> np.ndarray:
+        '''Orientation matrix U, crystal frame to sample frame (CONV-0005).
+
+        `orientation` as for a new object. Raises `ValueError` if it doesn't give a proper rotation.
         '''
-        Construct the orientation matrix U. Different schemes are allowed depending on the type of the `orientation` argument.
-        
-        orientation : None
-            Identity matrix
-        orientation : hkl_tuple
-            The chosen hkl is put perpendicular to the scattering plane, i.e. along the `z` axis.
-        orientation : (hkl1_tuple, hkl2_tuple)
-            hkl1 is put along the `x` axis and hkl2 in the `xy` plane.
-        orientation : ndarray(3,3)
-            U is given directly as an argument.
-        '''
-                
-        if orientation is not None and not np.all(np.isfinite(orientation)):
+        if orientation is None:
+            return np.eye(3)
+        if not np.all(np.isfinite(orientation)):
             raise ValueError(f'Orientation must be finite, got {orientation.tolist()}')
 
-        if orientation is None:
-            # Initial orientation is as given by B
-            U = np.eye(3,3)
-        elif np.shape(orientation) == (3,):
-            # Single vector
-            hkl = orientation
-            n = np.dot(self.B, hkl)
-            U = linalg.rotate( np.cross(n, [0,0,1]), linalg.angle(n, [0,0,1]) )
-        elif np.shape(orientation) == (2,3):
-            # Two vectors
-            n1, n2 = self._directions(orientation)
-            
-            # This rotation puts hkl1 along `x`
-            R1 = linalg.rotate( np.cross(n1, [1,0,0]), linalg.angle([1,0,0], n1) )
+        if orientation.shape == (2, 3):
+            # Rows of U are the axes of the sample frame, in the crystal frame
+            x, in_plane = self._directions(orientation)
+            z = np.cross(x, in_plane)
+            z /= np.linalg.norm(z)
+            return np.array([x, np.cross(z, x), z])
 
-            # Find the angle necessary to put hkl2 in `xy` plane
-            n3 = np.dot(R1, n2)
-            beta2 = linalg.angle(n3, [n3[0],n3[1],0]) * np.sign(-n3[2])
-            R2 = linalg.rotate( [1,0,0], beta2 )
-            
-            U = np.dot(R2, R1)
-        elif np.shape(orientation) == (3,3):
-            U = orientation
-        else:
-            raise ValueError(f'Wrong orientation argument for initializing the `{self.__class__.__name__}` object.')
+        if orientation.shape == (3, 3):
+            deviation = np.max(np.abs(orientation.T @ orientation - np.eye(3)))
+            if deviation > config.tolerances.geometric or np.linalg.det(orientation) < 0:
+                raise ValueError('Orientation matrix U is not a proper rotation: U^T U differs from 1 by up to '
+                                 f'{deviation:.1e}, det U = {np.linalg.det(orientation):.6f}')
+            # The nearest rotation, so that rounded components don't change |Q|
+            left, _, right = np.linalg.svd(orientation)
+            return left @ right
 
-        # Orthonormality checks
-        assert np.shape(U) == (3,3)
-        
-        try:
-            np.testing.assert_almost_equal(np.dot(U[0],U[0]), 1)
-            np.testing.assert_almost_equal(np.dot(U[1],U[1]), 1)
-            np.testing.assert_almost_equal(np.dot(U[2],U[2]), 1)
-        except AssertionError:
-            raise ValueError('The new orientation matrix does not seem to be row-normalized')
-            
-        try:
-            np.testing.assert_almost_equal(np.dot(U[0],U[1]), 0)
-            np.testing.assert_almost_equal(np.dot(U[0],U[2]), 0)
-            np.testing.assert_almost_equal(np.dot(U[1],U[2]), 0)
-        except AssertionError:
-            raise ValueError('The new orientation matrix does not seem to be orthogonal')
-        
-            
+        if orientation.shape == (3,):
+            raise ValueError('One reflection does not fix the orientation: a rotation about it stays free. '
+                             'Give two reflections, or the matrix U.')
+        raise ValueError('Orientation must be None, two reflections (2, 3) or a matrix U (3, 3), '
+                         f'got the shape {orientation.shape}')
 
-        return U
-        
     def _directions(self, reflections: np.ndarray) -> np.ndarray:
         '''Unit vectors along two reflections (h, k, l), in the crystal frame, as rows.
 
