@@ -150,12 +150,13 @@ holds for subagents and worktrees.
       Bilbao entry) next to the values;
    3. a value that is missing is reported as missing, not guessed.
 3. Every quantity in the API and in docstrings states its unit and its frame.
-4. **Conventions from elsewhere.** A convention drafted in the qespace
-   workspace, or taken from another project, is adopted here as a CONV of
-   this project, in its own words and numbering, with its test; it says where
-   it came from (`research:CONV-0001`, `lswt:CONV-0003`). Outside this
-   repository this project's IDs are cited as `crystallography:CONV-xxxx`.
-   Another project's conventions aren't binding here unless adopted.
+4. **Conventions from elsewhere.** A research convention of the qespace
+   workspace that this project follows is written here as a CONV of this
+   project, in its own words and numbering, with its test; the *Rationale*
+   cites it (`research:CONV-0001`) and says what is taken from it. A
+   convention of another package is never cited and isn't binding here.
+   Outside this repository this project's IDs are cited as
+   `crystallography:CONV-xxxx`.
 
 ## 5. Environment
 
