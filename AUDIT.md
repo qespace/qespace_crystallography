@@ -9,8 +9,9 @@ Severities: **rule broken** (a written rule: CLAUDE.md, an ADR or a CONV),
 **docs gap** (the docs disagree with the code or are silent), **suggestion**
 (no written rule is broken).
 
-Evidence was taken on `main` at `dfae0d7` (merge of `chore/trim-leftovers`),
-2026-12-11, with `uv run --locked` (Python 3.10, numpy 2.2.6).
+Evidence for R1 to R5 and A1 to A7 was taken on `main` at `dfae0d7` (merge of
+`chore/trim-leftovers`), 2026-12-11; later findings name their commit. All with
+`uv run --locked` (Python 3.10, numpy 2.2.6).
 
 ## Open
 
@@ -96,7 +97,8 @@ CLAUDE.md "Before planning" and 4.1, 8.
 - Evidence: "Key conventions" in `ARCHITECTURE.md` states the 2π in the
   reciprocal basis, uvw positions and xyz moments, the sign of time reversal
   and the reduction of translations. `decisions/conventions/` does not exist.
-- Fix: extract them as draft CONVs; `PLAN.md`, *Now*.
+- Done on `docs/conventions`: six draft CONVs, and `ARCHITECTURE.md` points to
+  them. Closed when the maintainer accepts them and the branch is merged.
 
 ### From drafting the conventions (`docs/conventions`)
 
@@ -108,7 +110,7 @@ CLAUDE.md "Before planning" and 4.1, 8.
   a ∥ +x and b in the xy plane, b* is not along y, c* is along +z; `B` is
   lower triangular. The reciprocal volume is (2π)³/V = 3.5410 Å⁻³.
 - Fix: the docstrings follow CONV-0004 and CONV-0003 once they are accepted.
-  The frame attachment is still `OPEN:` in CONV-0004.
+  The frame is settled (maintainer, 2026-12-14).
 
 **A9. `LatticeOriented` with two reflections does not put the second in the xy plane.** *rule broken* once
 CONV-0005 is accepted; a bug.
@@ -156,13 +158,18 @@ CONV-0002 is accepted.
 - Evidence: at `e548372` it returns `?` for the 3-fold `-y, x-y, z, +1`.
 - Fix: complete it or document what it covers.
 
-**A13. Magnetic groups with time-reversal translations are documented as not working.** *docs gap*, possibly a bug.
+**A13. Magnetic groups with time-reversal translations are documented as not working.** *docs gap*.
 - Place: `MSG.from_xyz_strings` docstring, note 2: "MSGs with time reversal
   translations do not seem to work as expected".
-- Evidence: documented only; not run.
-- Fix: a test with a black-white group (anti-translations) against its
-  operations from the Bilbao Crystallographic Server; a strict `xfail` until
-  the code follows.
+- Evidence: they work in the cases tried. GdMn₂O₅ and NiO of Perez-Mato et al.
+  (2015) give 8 and 128 operations, 24 and 32 magnetic sites and the right
+  moments (run by the QESPACE advisor at `ba66db5`, `QESPACE2CRYST.md` §5; the
+  counts found independently in `AUDIT_GPT.md` F3). At `55d29a6`,
+  {1′ | ½, 0, 0} alone gives two sites with opposite moments.
+- A guess at the cause of the note: a group given in the parent cell (A21).
+- Fix: correct the docstring; both groups become tests. Row 7 of Table 3 in the
+  paper is misprinted, see `QESPACE2CRYST.md` §5, so the test names its source
+  and the correction.
 
 **A14. Input positions are rounded silently.** *rule broken*, CLAUDE.md 4.2.
 - Place: `Atom`, its position on construction and on assignment.
@@ -170,6 +177,8 @@ CONV-0002 is accepted.
   stores 106/859, 1/3, 80/81 (errors −7.0·10⁻⁷, 0, 4.3·10⁻⁶): each
   coordinate becomes the nearest rational with denominator ≤ 1000. Nothing
   is logged or documented in the class.
+- It can change the structure. At `55d29a6` an atom at (0.0004, 0, 0) beside an
+  inversion centre gives one atom at the origin instead of two.
 - Fix: decided by ADR-0001.
 
 **A15. Positions under symmetry and inverse operations are exact only by rounding.** *docs gap*, CLAUDE.md 6.7.
@@ -207,7 +216,7 @@ CONV-0002 is accepted.
 - Fix: refuse a negative S, and take the g-tensor out of this package (it
   belongs to the package that holds the convention) or drop its default.
 
-**A18. Impossible input to the lattice gives a plausible or empty result.** *suggestion*.
+**A18. Impossible input to the lattice gives a plausible or empty result.** *rule broken*, CLAUDE.md 6.6.
 - Place: `Lattice`, `LatticeOriented`.
 - Evidence at `cf29922`:
   - angles (60°, 60°, 170°) are accepted; the volume is `nan`;
@@ -224,7 +233,66 @@ CONV-0002 is accepted.
 - Evidence: its report (2026-12-14) asks for a licence compatible with
   GPL-2.0-only and for numpy ≥ 1.21.3. This package is GPL-3.0-or-later, which
   isn't compatible with GPL-2.0-only, and needs numpy ≥ 1.23.3.
+- It decides whether `qespace_instrument` can import this package at all, so it
+  comes before the work on the lattice is offered to it.
 - Fix: the maintainer's decision, for both packages together.
+
+### From the reviews of 2026-12-14 (`AUDIT_GPT.md`, `QESPACE2CRYST.md`)
+
+Run again by the advisor at `55d29a6`, through the public API.
+
+**A21. An anti-translation by a whole cell silently becomes time reversal.** *rule broken*, CLAUDE.md 4.2.
+- Place: `mSymOp`, on construction.
+- Evidence: the translation (1, 0, 0) with θ = −1 gives `x, y, z, -1`. That
+  operation forbids every moment; the one given reverses it in the next cell.
+- Fix: CONV-0006 doesn't allow such a cell. Say so when it happens: a message
+  or an error. Time reversal given as such stays valid.
+
+**A22. A symmetry that doesn't fit the lattice is accepted.** *rule broken*, CLAUDE.md 6.6.
+- Place: `Crystal`, where the group meets the lattice.
+- Evidence: a 4-fold axis along c in a cell of 4 × 5 × 6 Å gives 4 atoms, and a
+  moment of 1 μ_B becomes 1.25 μ_B on two of them. No message.
+- Fix: check Wᵀ G W = G (CONV-0006) for the generators, with a tolerance from
+  the config, and again if the lattice changes.
+
+**A23. The triplet parser loses a term.** *rule broken*, CLAUDE.md 4.2.
+- Place: `mSymOp.from_string`.
+- Evidence: `x+1/2+1/2, y, z, -1` is read as `x+1/2, y, z, -1`. Other unusual
+  triplets are refused, but the error doesn't name the cause: `x+1/12` gives a
+  `SyntaxError`, `x+1` "Invalid literal for Fraction".
+- Fix: read the whole expression or refuse it, naming the triplet.
+
+**A24. A moment that the site doesn't allow is kept, with a warning.** *suggestion*.
+- Place: `Group.symmetrize`, used by `Crystal`.
+- Evidence: an atom on a mirror plane normal to z with the moment (1, 0, 1) μ_B
+  and θ = +1 keeps it, where the group allows only (0, 0, m). The warning shows
+  both. The result didn't depend on the order of the generators in the one case
+  tried.
+- Fix: the maintainer decides between a warning and an error. An error is the
+  advisor's recommendation, since the result is a structure without the stated
+  symmetry.
+
+**A25. Operations with a denominator above 6 are refused.** *suggestion*.
+- Evidence: inversion with the translation (1/12, 0, 0) gives a `ValueError`,
+  and `x+1/8` isn't parsed. Magnetic cells need 8, 9 and 12.
+- Fix: ADR-0001, no limit.
+
+What became of the points of `AUDIT_GPT.md`:
+
+| Point | Where it went |
+|---|---|
+| F1, F2, F3 | CONV-0006; A13, A21, A22, A24 |
+| F4, F5 | ADR-0001; A14, A16, A23, A25 |
+| F6 | CONV-0003 to CONV-0005 |
+| F7 | evidence for A9; the reference numbers for its test |
+| F8 | A18, A19, A20; the checks of the lattice task in `PLAN.md` |
+| F9 | ADR-0002; A11, A17 |
+| F10 | open: how changed numbers and renames are released (`PLAN.md`) |
+| F11 | `ARCHITECTURE.md`, this file; the rest open: the diagram `pkg_structure.drawio` still shows SpinW parts, `DEV.md` (R3) |
+| F12 | the order of work in `PLAN.md` |
+
+Not taken over: that `in1d` is only deprecated in numpy 2, since CLAUDE.md 6.9
+avoids it either way.
 
 ### Known, not yet reviewed in detail
 
