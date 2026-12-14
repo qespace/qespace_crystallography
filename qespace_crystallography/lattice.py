@@ -14,6 +14,7 @@ are now including the orientation of the lattice.
 """
 import numpy as np
 
+from . import config
 from .utils import linalg
 from .utils.arrays import ensure_shape
 
@@ -22,9 +23,52 @@ from typing import Sequence, Union
 import logging
 logger = logging.getLogger('Lattice')
 
+_PARAMETER_NAMES = ('a', 'b', 'c', 'alpha', 'beta', 'gamma')
+
+
+def _check_parameters(lattice_pars: Sequence[float]) -> tuple[float, ...]:
+    '''Lattice parameters `(a, b, c, alpha, beta, gamma)` in angstrom and degrees, as floats.
+
+    Raises `ValueError` if they don't make a cell.
+    '''
+    values = np.asarray(lattice_pars, dtype=float)
+    if values.shape != (6,):
+        raise ValueError('Expected six lattice parameters (a, b, c, alpha, beta, gamma), '
+                         f'got the shape {values.shape}')
+    parameters = tuple(values.tolist())
+
+    for name, value in zip(_PARAMETER_NAMES[:3], parameters[:3]):
+        if not 0 < value < np.inf:
+            raise ValueError(f'Lattice length {name} must be finite and larger than 0 angstrom, got {value}')
+    for name, value in zip(_PARAMETER_NAMES[3:], parameters[3:]):
+        if not 0 < value < 180:
+            raise ValueError(f'Lattice angle {name} must be finite, between 0 and 180 degrees, got {value}')
+
+    # (V/abc)^2 as a product, which is zero or negative when a, b, c can't close a cell
+    angles = np.radians(parameters[3:])
+    half_sum = np.sum(angles)/2
+    if 4*np.sin(half_sum)*np.prod(np.sin(half_sum - angles)) <= config.tolerances.numeric:
+        alpha, beta, gamma = parameters[3:]
+        raise ValueError(f'Lattice angles {alpha=}, {beta=}, {gamma=} do not make a cell: each must be smaller '
+                         'than the sum of the other two, and all three together smaller than 360 degrees')
+    return parameters
+
+
+def _read_only(matrix: np.ndarray) -> np.ndarray:
+    '''Read-only copy: whatever is done to it, the lattice stays as it is.'''
+    matrix = matrix.copy()
+    matrix.setflags(write=False)
+    return matrix
+
+
 class Lattice(object):
     """Class to describe a generic lattice system defined by six lattice
     parameters, (three constants and three angles).
+
+    A lattice is fixed once it is made: no parameter can be set and the matrices
+    are read-only. `replace` gives a copy with some parameters changed.
+
+    Raises `ValueError` if the parameters are not finite, or don't make a cell.
 
     Parameters
     ----------
@@ -93,36 +137,52 @@ class Lattice(object):
     """
 
     def __init__(self, lattice_pars: Sequence[float]):
-        # Initiate the main internal container
-        self._lattice_parameters = [1,1,1, 90,90,90]
-        # Setters will run validation checks and update lattice automatically
-        a,b,c, alpha,beta,gamma = lattice_pars
-        self.a = a
-        self.b = b
-        self.c = c
-        self.alpha = alpha
-        self.beta = beta
-        self.gamma = gamma
+        self._lattice_parameters = _check_parameters(lattice_pars)
 
-    #################################################################################################
-    # Core methods
-
-    def _update_lattice_parameters(self):
-        '''Master function recalculating all matrices involving the lattice parameters.'''
-        a,b,c, alpha,beta,gamma = self._lattice_parameters
         # A matrix follows convention 1.
-        self._A = self._constructA(a,b,c, alpha,beta,gamma)
+        self._A = self._constructA(*self._lattice_parameters)
 
         # B matrix based on the perpendicularity condition to A
         # with the 2pi factor
         # To get column representation it needs to be transposed
-        self._B = 2*np.pi* np.linalg.inv(self.A).T
+        self._B = 2*np.pi* np.linalg.inv(self._A).T
 
         # Metric tensor of real space
-        self._G = self.A.T @ self.A
+        self._G = self._A.T @ self._A
 
         # Metric tensor of reciprocal space
-        self._Gstar = self.B.T @ self.B
+        self._Gstar = self._B.T @ self._B
+
+    def replace(self, **changes: float) -> 'Lattice':
+        '''Copy of the lattice with some of the parameters changed, checked like a new one.
+
+        Parameters
+        ----------
+        a, b, c : float, optional
+            New lengths in angstrom.
+        alpha, beta, gamma : float, optional
+            New angles in degrees.
+
+        Returns
+        -------
+        Lattice
+            The changed copy. The lattice itself stays as it is.
+
+        Examples
+        --------
+        >>> warmer = lattice.replace(a=4.02)
+        '''
+        return self.__class__(self._changed_parameters(changes))
+
+    def _changed_parameters(self, changes: dict) -> list[float]:
+        '''The six lattice parameters with `changes` applied, by name.'''
+        unknown = set(changes) - set(_PARAMETER_NAMES)
+        if unknown:
+            raise TypeError(f'{self.__class__.__name__}.replace got unknown names {sorted(unknown)}')
+        return [changes.get(name, value) for name, value in zip(_PARAMETER_NAMES, self._lattice_parameters)]
+
+    #################################################################################################
+    # Core methods
 
     @staticmethod
     def _constructA(a: float, b: float, c: float, alpha: float, beta: float, gamma: float) -> np.ndarray:
@@ -160,7 +220,7 @@ class Lattice(object):
         Shortcut to define lattice vectors:
         >>> a, b, c = A.T
         '''
-        return self._A
+        return _read_only(self._A)
 
     @property
     def B(self):
@@ -173,14 +233,14 @@ class Lattice(object):
         Shortcut to define reciprocal lattice vectors:
         >>> astar, bstar, cstar = B.T
         '''
-        return self._B
+        return _read_only(self._B)
 
     @property
     def G(self):
         '''Metric tensor of the real lattice.
         G = A.T @ A
         '''
-        return self._G
+        return _read_only(self._G)
 
 
     @property
@@ -191,13 +251,13 @@ class Lattice(object):
         Allows to calculate products of vector in hkl base.
         Note, that due to 2pi factor in B matrix, it contains the 4pi**2 factor.
         '''
-        return self._Gstar
+        return _read_only(self._Gstar)
 
     #################################################################################################
     # Properties
     @property
-    def lattice_parameters(self) -> list[float]:
-        '''Lattice parameters `[a,b,c, alpha,beta,gamma]`, in Angstroms and degrees.'''
+    def lattice_parameters(self) -> tuple[float, ...]:
+        '''Lattice parameters `(a,b,c, alpha,beta,gamma)`, in Angstroms and degrees.'''
         return self._lattice_parameters
 
     @property
@@ -205,69 +265,31 @@ class Lattice(object):
         """First lattice parameter `a` in Angstrom."""
         return self._lattice_parameters[0]
 
-    @a.setter
-    def a(self, new_a: float):
-        assert new_a > 0, f'Lattice length must be larger than zero: {new_a=}'
-        self._lattice_parameters[0] = new_a
-        self._update_lattice_parameters()
-
     @property
     def b(self) -> float:
         """Second lattice parameter `b` in Angstrom."""
         return self._lattice_parameters[1]
-
-    @b.setter
-    def b(self, new_b: float):
-        assert new_b > 0, f'Lattice length must be larger than zero: {new_b=}'
-        self._lattice_parameters[1] = new_b
-        self._update_lattice_parameters()
 
     @property
     def c(self) -> float:
         """Third lattice parameter `c` in Angstrom."""
         return self._lattice_parameters[2]
     
-    @c.setter
-    def c(self, new_c: float):
-        assert new_c > 0, f'Lattice length must be larger than zero: {new_c=}'
-        self._lattice_parameters[2] = new_c
-        self._update_lattice_parameters()
-
 
     @property
     def alpha(self) -> float:
         """First lattice angle `alpha` in degrees."""
         return self._lattice_parameters[3]
 
-    @alpha.setter
-    def alpha(self, new_alpha):
-        assert 180 > new_alpha > 0, f'Lattice angle must be 180>...>0: {new_alpha=}'
-        self._lattice_parameters[3] = new_alpha
-        self._update_lattice_parameters()
-
     @property
     def beta(self) -> float:
         """Second lattice angle `beta` in degrees."""
         return self._lattice_parameters[4]
 
-    @beta.setter
-    def beta(self, new_beta: float):
-        assert 180 > new_beta > 0, f'Lattice angle must be 180>...>0: {new_beta=}'
-        self._lattice_parameters[4] = new_beta
-        self._update_lattice_parameters()
-
     @property
     def gamma(self) -> float:
         """Third lattice angle `gamma` in degrees."""
         return self._lattice_parameters[5]
-
-    @gamma.setter
-    def gamma(self, new_gamma: float):
-        assert 180 > new_gamma > 0, f'Lattice angle must be 180>...>0: {new_gamma=}'
-        self._lattice_parameters[5] = new_gamma
-        self._update_lattice_parameters()
-
-    ### Properties without setters
 
     @property
     def abc(self):
@@ -607,7 +629,8 @@ class LatticeOriented(Lattice):
         4. The phase factors are (i) exp(i k r_xyz) and (ii) exp(2 pi i Q r_uvw). 
            So in lattice coordinates we use 2pi, in cartesian coordinates we don't.
     
-    The main idea is that the orientation can be changed, but the lattice type and parameters no.
+    The lattice and its orientation are fixed once made. `replace` gives a copy with another
+    orientation or other lattice parameters.
     
     Attirbutes:
         lattice_parameters: ndarray((6))
@@ -647,25 +670,69 @@ class LatticeOriented(Lattice):
             hkl1 is put along the `x` axis and hkl2 in the `xy` plane.
         orientation : ndarray(3,3)
             U is given directly as an argument.
+
+        Raises `ValueError` if the two hkl are parallel or zero, or if a value is not finite.
         '''
         # Initialize lattice parameters from the parent
         super().__init__(lattice_pars=lattice_pars)
         
-        # Initialize the orientation, U and the UB matrix within the wrapper.
-        self.updateOrientation(orientation)
+        # Own copy, so that the caller's input can't change it later
+        self._orientation = None if orientation is None else np.array(orientation, dtype=float)
+        self._U = self._constructU(self._orientation)
+        self._UA = self._U @ self._A
+        self._UB = self._U @ self._B
 
+    def replace(self, **changes) -> 'LatticeOriented':
+        '''Copy with another orientation, or with some of the lattice parameters changed.
 
+        Parameters
+        ----------
+        a, b, c : float, optional
+            New lengths in angstrom.
+        alpha, beta, gamma : float, optional
+            New angles in degrees.
+        orientation : optional
+            New orientation, as for a new object; `None` is the identity matrix.
+            If it isn't given, the orientation is kept as it was given: two reflections
+            are put in the plane again with the new lattice, a matrix U stays the same.
 
+        Returns
+        -------
+        LatticeOriented
+            The changed copy, checked like a new one. The object itself stays as it is.
+
+        Examples
+        --------
+        >>> turned = mounted.replace(orientation=((0, 0, 1), (1, 1, 0)))
+        '''
+        orientation = changes.pop('orientation', self._orientation)
+        return self.__class__(self._changed_parameters(changes), orientation=orientation)
+
+    @property
+    def U(self) -> np.ndarray:
+        '''Orientation matrix, crystal frame to sample frame.'''
+        return _read_only(self._U)
+
+    @property
+    def UA(self) -> np.ndarray:
+        '''Direct basis vectors in the sample frame, as columns, in angstrom.'''
+        return _read_only(self._UA)
+
+    @property
+    def UB(self) -> np.ndarray:
+        '''Reciprocal basis vectors in the sample frame, as columns, in 1/angstrom.'''
+        return _read_only(self._UB)
 
     def __repr__(self):
         rr = f'{self.__class__.__name__}('
         rr += ', '.join(f'{name}={value}' for name,value in zip(['a','b','c','alpha','beta','gamma'], 
                                                                 self.lattice_parameters))
-        rr += f', orientation={self._current_orientation})'
+        orientation = None if self._orientation is None else self._orientation.tolist()
+        rr += f', orientation={orientation})'
 
         return rr
         
-    def constructU(self, orientation: Union[None, tuple, np.ndarray]) -> np.ndarray:
+    def _constructU(self, orientation: Union[None, np.ndarray]) -> np.ndarray:
         '''
         Construct the orientation matrix U. Different schemes are allowed depending on the type of the `orientation` argument.
         
@@ -679,7 +746,9 @@ class LatticeOriented(Lattice):
             U is given directly as an argument.
         '''
                 
-        # If the orientation is not None the U matrix has to be updated
+        if orientation is not None and not np.all(np.isfinite(orientation)):
+            raise ValueError(f'Orientation must be finite, got {orientation.tolist()}')
+
         if orientation is None:
             # Initial orientation is as given by B
             U = np.eye(3,3)
@@ -688,11 +757,9 @@ class LatticeOriented(Lattice):
             hkl = orientation
             n = np.dot(self.B, hkl)
             U = linalg.rotate( np.cross(n, [0,0,1]), linalg.angle(n, [0,0,1]) )
-        elif np.array(orientation).shape == (2,3):
+        elif np.shape(orientation) == (2,3):
             # Two vectors
-            hkl1, hkl2 = orientation
-            n1 = np.dot(self.B, hkl1)
-            n2 = np.dot(self.B, hkl2)
+            n1, n2 = self._directions(orientation)
             
             # This rotation puts hkl1 along `x`
             R1 = linalg.rotate( np.cross(n1, [1,0,0]), linalg.angle([1,0,0], n1) )
@@ -703,8 +770,8 @@ class LatticeOriented(Lattice):
             R2 = linalg.rotate( [1,0,0], beta2 )
             
             U = np.dot(R2, R1)
-        elif np.array(orientation).shape == (3,3):
-            U = np.array(orientation)
+        elif np.shape(orientation) == (3,3):
+            U = orientation
         else:
             raise ValueError(f'Wrong orientation argument for initializing the `{self.__class__.__name__}` object.')
 
@@ -729,22 +796,23 @@ class LatticeOriented(Lattice):
 
         return U
         
-    def updateOrientation(self, orientation: Union[None, tuple, np.ndarray]):
+    def _directions(self, reflections: np.ndarray) -> np.ndarray:
+        '''Unit vectors along two reflections (h, k, l), in the crystal frame, as rows.
+
+        Raises `ValueError` if a reflection is zero or if they are parallel
+        within `config.tolerances.geometric`.
         '''
-        Update the orientation matrix of the Lattice, together with the underlying UA and UB matrices.
-        
-        Raises Warning if the new matrix is not orthonormal
-        '''
-        
-        newU = self.constructU(orientation)
-                    
-        self.U = newU
-        self.UA = np.dot(newU, self.A)
-        self.UB = np.dot(newU, self.B)
-        self._current_orientation = orientation
-        
-        return self.U
-    
+        largest = np.max(np.abs(reflections), axis=1, keepdims=True)
+        if not np.all(largest):
+            raise ValueError(f'A reflection of the orientation is zero: {reflections.tolist()}')
+
+        # Only the directions matter; dividing first keeps very short and long vectors in range
+        directions = (reflections/largest) @ self._B.T
+        directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+        if np.linalg.norm(np.cross(*directions)) <= config.tolerances.geometric:
+            raise ValueError(f'The two reflections of the orientation are parallel: {reflections.tolist()}')
+        return directions
+
     #################################################################################################
     # Coordinate transforms
     

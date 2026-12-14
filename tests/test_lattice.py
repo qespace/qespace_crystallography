@@ -5,11 +5,17 @@ R-UB of `AUDIT.md`, never from the matrices of the lattice under test. The cells
 are triclinic, since a cubic one hides most errors. Lengths in Å, reciprocal
 lengths in 1/Å, angles in degrees.
 """
+import copy
+import pickle
+
 import numpy as np
 import pytest
 
 import qespace_crystallography.config as config
+from qespace_crystallography import Atom, Crystal, MSG
 from qespace_crystallography.lattice import Lattice, LatticeOriented
+
+from .helpers import assert_no_numpy_scalar_repr
 
 # The cell of R-UB, the cell of A10, and one with three obtuse angles
 CELLS = [(4, 5, 7, 85, 100, 115), (3.1, 4.7, 5.3, 81, 97, 113), (6.2, 3.3, 9.1, 104, 118, 95)]
@@ -330,6 +336,8 @@ def test_scattering_plane(scale):
 # Bad input
 
 BAD_CELLS = [
+    ((4, 5, 7, 85, 100), 'six'),
+    ((4, 5, 7), 'six'),
     ((4, 5, 7, 60, 60, 170), 'gamma'),
     ((4, 5, 7, 130, 120, 115), '360'),
     ((4, 5, 7, 60, 60, 120), 'gamma'),          # a, b, c in one plane
@@ -346,7 +354,6 @@ BAD_CELLS = [
 
 @pytest.mark.filterwarnings('ignore::RuntimeWarning')
 @pytest.mark.parametrize('cell, cause', BAD_CELLS)
-@pytest.mark.xfail(strict=True, reason='A18: accepted, or refused without a ValueError')
 def test_bad_lattice_parameters(cell, cause):
     for make in (Lattice, LatticeOriented):
         with pytest.raises(ValueError, match=cause):
@@ -362,9 +369,9 @@ def test_bad_lattice_parameters(cell, cause):
     (((1, 1, 0), (0, 0, 0)), 'zero'),
     (((1, 1, 0), (np.nan, 0, 1)), 'finite'),
     (((np.inf, 1, 0), (0, 0, 1)), 'finite'),
-    (np.diag([1, 1, -1]), 'rotation'),
+    pytest.param(np.diag([1, 1, -1]), 'rotation', marks=pytest.mark.xfail(
+        strict=True, raises=pytest.fail.Exception, reason='A18: accepted')),
 ])
-@pytest.mark.xfail(strict=True, reason='A18: accepted, or refused without the cause')
 def test_bad_orientation(orientation, cause):
     with pytest.raises(ValueError, match=cause):
         LatticeOriented(CELL, orientation=orientation)
@@ -379,6 +386,10 @@ def test_orientation_that_is_no_rotation(orientation):
 
 #########################################################################################
 # A lattice is fixed once it is made
+
+def make_crystal():
+    inversion = MSG.from_xyz_strings(generators=['-x, -y, -z, +1'])
+    return Crystal(CELL, MSG=inversion, atoms=[Atom(label='Cu', r=(0.1, 0.2, 0.3))])
 
 LATTICES = [lambda: Lattice(CELL), lambda: LatticeOriented(CELL, orientation=(O1, O2))]
 
@@ -395,7 +406,6 @@ def assert_unchanged(obj, before):
 
 
 @pytest.mark.parametrize('make', LATTICES)
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason='A19: attributes can be set')
 def test_attributes_cannot_be_set(make):
     lattice = make()
     before = public_values(lattice)
@@ -407,18 +417,21 @@ def test_attributes_cannot_be_set(make):
 
 
 @pytest.mark.parametrize('make', LATTICES)
-@pytest.mark.xfail(strict=True, reason='A19: what is handed out can be changed in place')
 def test_returned_values_cannot_change_the_lattice(make):
     lattice = make()
     before = public_values(lattice)
     for name, value in before.items():
-        if value.ndim:
+        if value.shape == (3, 3) or name == 'lattice_parameters':
             with pytest.raises((TypeError, ValueError)):
                 getattr(lattice, name)[0] = 99
+        elif value.ndim:
+            try:
+                getattr(lattice, name)[0] = 99
+            except (TypeError, ValueError):
+                pass                            # refused, or an own copy of the caller
     assert_unchanged(lattice, before)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="A19: keeps the caller's orientation")
 def test_callers_input_cannot_change_the_lattice():
     cell, reflections = list(CELL), [list(O1), list(O2)]
     U = np.eye(3)
@@ -432,3 +445,106 @@ def test_callers_input_cannot_change_the_lattice():
     for lattice, (text, values) in zip((by_reflections, by_U), before):
         assert repr(lattice) == text
         assert_unchanged(lattice, values)
+
+
+@pytest.mark.parametrize('make', LATTICES)
+@pytest.mark.parametrize('duplicate', [copy.copy, copy.deepcopy, lambda obj: pickle.loads(pickle.dumps(obj))])
+def test_duplicates_are_fixed_too(make, duplicate):
+    """numpy makes copied and unpickled arrays writeable again."""
+    lattice = duplicate(make())
+    before = public_values(lattice)
+    with pytest.raises(ValueError):
+        lattice.B[0, 0] = 99
+    assert_unchanged(lattice, before)
+    assert_unchanged(make(), before)
+
+
+def test_made_writeable_again():
+    """A caller who lifts the protection changes their own matrix only."""
+    lattice = Lattice(CELL)
+    before = public_values(lattice)
+    A = lattice.A
+    A.setflags(write=True)
+    A[0, 0] = 99
+    assert_unchanged(lattice, before)
+
+
+def test_lattice_of_a_crystal_is_fixed():
+    crystal = make_crystal()
+    before = {name: np.array(getattr(crystal, name)) for name in NAMES + ('A', 'B', 'G', 'Gstar')}
+    for name in before:
+        with pytest.raises(AttributeError):
+            setattr(crystal, name, 5)
+    with pytest.raises(ValueError):
+        crystal.A[0, 0] = 99
+    assert all(np.array_equal(getattr(crystal, name), value) for name, value in before.items())
+
+
+#########################################################################################
+# Changed copies
+
+@pytest.mark.parametrize('name, value', list(zip(NAMES, (4.02, 5.5, 6.9, 84, 101, 114))))
+def test_replace_a_parameter(name, value):
+    """Equal to a lattice made with the new value. UB follows, the original stays (A19)."""
+    changed = list(CELL)
+    changed[NAMES.index(name)] = value
+
+    for make, fresh in zip(LATTICES, (Lattice(changed), LatticeOriented(changed, orientation=(O1, O2)))):
+        lattice = make()
+        before = public_values(lattice)
+        result = lattice.replace(**{name: value})
+
+        assert type(result) is type(lattice)
+        assert_unchanged(result, public_values(fresh))
+        assert_unchanged(lattice, before)
+        close(result.get_Q(HKLS), [2*np.pi*np.sqrt(inverse_d_squared(changed, hkl)) for hkl in HKLS])
+        if isinstance(result, LatticeOriented):
+            close(np.linalg.norm(result.UB @ np.transpose(HKLS), axis=0), result.get_Q(HKLS))
+
+
+def test_replace_the_orientation():
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+    before = public_values(mounted)
+
+    turned = mounted.replace(orientation=((0, 0, 1), (1, 1, 0)))
+    assert_unchanged(turned, public_values(LatticeOriented(CELL, orientation=((0, 0, 1), (1, 1, 0)))))
+    # None is an orientation too, not "keep the old one"
+    assert_unchanged(mounted.replace(orientation=None), public_values(LatticeOriented(CELL)))
+    assert_unchanged(mounted.replace(), before)
+    assert_unchanged(mounted, before)
+
+
+def test_replace_keeps_a_given_U():
+    U = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    close(LatticeOriented(CELL, orientation=U).replace(a=8).U, U)
+
+
+def test_replace_checks_the_copy():
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+    with pytest.raises(ValueError, match='length a '):
+        mounted.replace(a=-1)
+    with pytest.raises(ValueError, match='finite'):
+        mounted.replace(b=None)
+    with pytest.raises(ValueError, match='parallel'):
+        mounted.replace(orientation=((1, 0, 0), (2, 0, 0)))
+    for lattice in (mounted, Lattice(CELL)):
+        with pytest.raises(TypeError, match='aplha'):
+            lattice.replace(aplha=90)
+    with pytest.raises(TypeError, match='orientation'):
+        Lattice(CELL).replace(orientation=(O1, O2))
+
+
+def test_crystal_has_no_changed_copy():
+    """Its atoms and symmetry belong to its lattice (ADR-0003)."""
+    with pytest.raises(TypeError, match='new Crystal'):
+        make_crystal().replace(a=5)
+
+
+#########################################################################################
+# numpy 1/2 compatibility: scalar reprs changed to `np.float64(1.0)`
+
+def test_repr():
+    cell = np.array(CELL, dtype=float)
+    assert_no_numpy_scalar_repr(repr(Lattice(cell)))
+    assert_no_numpy_scalar_repr(repr(LatticeOriented(cell, orientation=np.array([O1, O2]))))
+    assert_no_numpy_scalar_repr(repr(Lattice(CELL).replace(a=np.float64(4.02))))

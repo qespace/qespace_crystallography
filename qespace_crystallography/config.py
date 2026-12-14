@@ -12,7 +12,9 @@ Numerical tolerances
     LSWT matrices, well below asymmetries resulting from physical errors.
 `tolerances.geometric`
     Tolerance for comparing positions and directions given by the user,
-    e.g. fractional coordinates `0.3333`. Not used yet.
+    e.g. fractional coordinates `0.3333`. Used for the orientation of a
+    mounted crystal: the sine of the angle between its two reflections.
+    Default 1e-5.
 
 Functions read the tolerances at call time, so changes apply immediately::
 

@@ -11,7 +11,7 @@ layer of the qespace suite and depends on `numpy` only.
 ```
 qespace_crystallography/
 ├── atom.py                  # Atom: position, moment, spin, g-tensor
-├── lattice.py               # Lattice, LatticeOriented: coordinate transforms
+├── lattice.py               # Lattice, LatticeOriented: coordinate transforms, fixed once made
 ├── crystal.py               # Crystal(Lattice): atoms + MSG, generates full unit cell
 ├── config.py                # Global tolerances, override_tolerances(), NumericalToleranceError
 ├── symmetry/
@@ -45,8 +45,12 @@ Group[T: SymOp]  ←── group.py  (generic, Cayley-BFS)
 └── MSG  = Group[mSymOp]
 
 Lattice  ←── lattice.py
+├── LatticeOriented(Lattice)  ←── lattice.py  (orientation U of a mounted crystal)
 └── Crystal(Lattice)  ←── crystal.py  (atoms + MSG)
 ```
+
+A lattice is fixed once it is made (ADR-0003): no setters, matrices are handed out as read-only
+copies, and `replace` gives a changed copy. `Crystal.replace` raises `TypeError`.
 
 ## Conventions and design decisions
 
@@ -79,8 +83,8 @@ checked object against `config.tolerances.numeric` (default `1e-10`); below it c
 (logged at DEBUG on logger `Numerics`), above it raise `NumericalToleranceError` (a `ValueError`
 carrying `deviation`, `tolerance` and failing batch `indices`). Read the tolerance at call time,
 never as a default argument, so `config.tolerances.numeric = ...` and `override_tolerances(...)` apply.
-`config.tolerances.geometric` (`1e-5`) is reserved for comparing user-given positions and directions;
-existing `np.allclose` calls do not use it yet.
+`config.tolerances.geometric` (`1e-5`) is for comparing user-given positions and directions, such as
+the two reflections of an orientation; existing `np.allclose` calls do not use it yet.
 
 ## Group theory layer (`symmetry/group.py`)
 
