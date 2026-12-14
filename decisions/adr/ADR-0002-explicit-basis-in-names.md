@@ -77,13 +77,19 @@ These carry no suffix, and their docstring names the bases instead:
 A symmetry operation alone holds no lattice, so it can't transform `m_xyz`.
 The lattice comes from the crystal or is given with the moment.
 
-OPEN: the new name of the coordinate triplets of operations (e.g.
-"triplet"), so that `xyz` means Cartesian components only.
+The text form of an operation is its string, `from_string` and `to_string`, and
+a group is made with `from_strings`. The notation stays out of the name and is
+documented by each class: a coordinate triplet, with time reversal ±1 as a
+fourth field for magnetic operations. `xyz` then means Cartesian components only
+(maintainer, 2026-12-14).
+
+OPEN: whether the property `str` of a magnetic operation, which repeats
+`to_string`, stays.
 
 ## Consequences
 
 - The position and moment of an atom, the vector arguments of operations and
-  groups, and the triplet constructors are renamed. This breaks the public
+  groups, and the constructors of groups from strings are renamed. This breaks the public
   API (CLAUDE.md 9.2); a deprecated alias stays for one minor version.
 - Moments from sources that give components along a, b, c, such as magnetic
   CIF files, are converted by the formula of CONV-0006. The lattice must exist
@@ -92,6 +98,9 @@ OPEN: the new name of the coordinate triplets of operations (e.g.
   it has a second meaning, to be settled when this is implemented.
 - For a mounted crystal, code that reads `_xyz` as the sample frame gets other
   numbers (`AUDIT.md` A26).
+- The name of a string doesn't show its notation, so the docstring and the error
+  do: three fields given to a magnetic operation say that the time reversal is
+  missing.
 - Every new public name that holds vector components takes a suffix from the
   table; a test goes over the public API, with a list of exceptions. The test
   sees the spelling only, not whether the suffix is true.

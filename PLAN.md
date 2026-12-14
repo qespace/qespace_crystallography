@@ -67,7 +67,7 @@ how the code exposes it (names, arguments, shapes).
 | CONV-0005 | orientation U and UB | |
 | CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | |
 | ADR-0001 | exact arithmetic (chosen) | how decimals are read and special positions recognised, `AUDIT.md` A16 |
-| ADR-0002 | basis suffixes in names | name of the coordinate triplets; the two meanings of `abc`; tried in the implementation before it is accepted |
+| ADR-0002 | basis suffixes in names | the two meanings of `abc`; whether `mSymOp.str` stays; tried in the implementation before it is accepted |
 
 No CONV, by the maintainer's decision or for lack of a use:
 - coordinates of atoms and moments: in CONV-0004, ADR-0001 and ADR-0002;

@@ -50,7 +50,7 @@ name leaves one reading.
 | 21 | rotation part of an operation | `matrix` | W (lattice), R (Cartesian) | yes, by CONV-0006 |
 | 22 | A, B, U, UB, G | same | no suffix | yes, by their CONVs |
 | 23 | r or Q in two cells (parent, magnetic) | — | `Q_hkl` twice | **no**, parked (G4) |
-| 24 | text of an operation, "x, y, z, +1" | `xyz_str` | open, e.g. `triplet` | yes, once renamed |
+| 24 | text of an operation, "x, y, z, +1" | `xyz_str`, `from_xyz_strings` | `symop_str`, `from_strings` | yes |
 | 25 | lengths, angles, \|Q\|, d-spacing | various | no suffix | yes, scalars |
 
 ## The gaps, as decided
