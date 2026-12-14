@@ -347,7 +347,6 @@ def test_make_qPath():
 #########################################################################################
 # Angles
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A10: radians')
 def test_CONV_0002_scattering_angle_in_degrees():
     lattice = Lattice(CELLS[1])
     np.testing.assert_allclose(lattice.get_tth((1, 2, -1), wavelength=1.5), 64.986, rtol=0, atol=6e-4)
@@ -357,7 +356,6 @@ def test_CONV_0002_scattering_angle_in_degrees():
     close(lattice.scattering_angle(HKLS, wavelength=1.5), 2*np.degrees(np.arcsin(sines)))
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A10: radians')
 def test_CONV_0002_angle_between_planes_in_degrees():
     v1, v2 = (1, 2, -1), HKLS[:3] + HKLS[4:]
     cosines = [Q_product(CELL, v1, v) / np.sqrt(Q_product(CELL, v1, v1)*Q_product(CELL, v, v)) for v in v2]
@@ -365,8 +363,6 @@ def test_CONV_0002_angle_between_planes_in_degrees():
     close(Lattice(CELL).get_angle_between_planes(v1, v2), np.degrees(np.arccos(cosines)))
 
 
-@pytest.mark.filterwarnings('ignore::RuntimeWarning')
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason='N7: nan without an error')
 def test_angles_that_do_not_exist():
     lattice = Lattice(CELL)
     with pytest.raises(ValueError, match='reach'):
@@ -375,6 +371,32 @@ def test_angles_that_do_not_exist():
         lattice.get_tth((1, 0, 0), wavelength=-1.5)
     with pytest.raises(ValueError, match='zero'):
         lattice.get_angle_between_planes((1, 0, 0), (0, 0, 0))
+    with pytest.raises(ValueError, match='zero'):
+        lattice.get_angle_between_planes((0, 0, 0), HKLS)
+
+
+@pytest.mark.parametrize('hkl', HKLS)
+def test_backscattering(hkl):
+    '''wavelength = 2d is the longest one that reaches the planes, whatever the rounding.'''
+    d = 1/np.sqrt(inverse_d_squared(CELL, hkl))
+    np.testing.assert_allclose(Lattice(CELL).get_tth(hkl, wavelength=2*d), 180, rtol=0, atol=1e-3)
+
+
+@pytest.mark.parametrize('name, args', [
+    ('get_tth', {'wavelength': 0.5}), ('get_angle_between_planes', {'v1': (1, 2, -1)}),
+    ('get_scalar_product', {'hkl1': (1, 2, -1)})])
+@pytest.mark.parametrize('shape', [(3,), (5, 3), (3, 3), (2, 4, 3)])
+def test_arrays_of_angles_and_products(name, args, shape):
+    last = {'get_tth': 'hkl', 'get_angle_between_planes': 'v2', 'get_scalar_product': 'hkl2'}[name]
+    method = getattr(Lattice(CELL), name)
+    points = np.random.default_rng(2).uniform(-3, 3, size=shape)
+
+    result = np.asarray(method(**args, **{last: points}))
+    assert result.shape == shape[:-1]
+    by_point = [method(**args, **{last: p}) for p in points.reshape(-1, 3)]
+    np.testing.assert_allclose(result.ravel(), by_point, rtol=1e-12)
+    with pytest.raises(ValueError, match='expected shape'):
+        method(**args, **{last: points[..., :2]})
 
 
 #########################################################################################

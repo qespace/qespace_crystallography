@@ -73,7 +73,7 @@ The physics conventions are CONVs in `decisions/conventions/`, the design decisi
 | ADR-0002 | The basis of a vector is explicit in its name |
 | ADR-0003 | A lattice is fixed once it is made |
 
-Where the code doesn't follow them yet: `AUDIT.md` (A10, A14 to A16, A21 to A24).
+Where the code doesn't follow them yet: `AUDIT.md` (A14 to A16, A21 to A24).
 
 Design of the code that no ADR records yet:
 

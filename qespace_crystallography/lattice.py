@@ -2,6 +2,9 @@
 Main functionality is transformation between coordinate systems
 of direct and reciprocal lattices, as well as their cartesian bases.
 
+Units are angstrom, 1/angstrom and degrees (CONV-0002). The reciprocal basis
+carries the 2pi (CONV-0003).
+
 Lattice
 ---------------------
 Holder and validator of lattice parameters with functionalities
@@ -71,32 +74,15 @@ class Lattice(object):
 
     Parameters
     ----------
-    a : float
-        Unit cell length in angstroms
-
-    b : float
-        Unit cell length in angstroms
-
-    c : float
-        Unit cell length in angstroms
-
-    alpha : float
-        Angle between b and c in degrees
-
-    beta : float
-        Angle between a and c in degrees
-
-    gamma : float
-        Angle between a and b in degrees
+    lattice_pars : sequence of 6 floats
+        `(a, b, c, alpha, beta, gamma)`: lengths in angstrom, angles in degrees.
+        alpha is the angle between b and c, beta between a and c, gamma between a and b.
 
     Attributes
     ----------
-    a
-    b
-    c
-    alpha
-    beta
-    gamma
+    a, b, c
+    alpha, beta, gamma
+    lattice_parameters
     lengths
     angles
     A
@@ -108,35 +94,25 @@ class Lattice(object):
 
     Conventions
     -----------
-    1. Lattice vectors are positioned in the Cartesian coordinates as:
-        - a || x
-        - b* || y
-        - c to complete RHS
-    2. The phase factors are (i) exp(i k_xyz r_xyz) and (ii) exp(2pi i Q_hkl r_uvw).
-    3. All matrices, so for both direct and reciprocal space, are represented for column vectors.
-    4. `B` matrix contains the 2pi factor. Consequently A.T @ B = 2pi eye(3,3). Transposition due to pt 3.
-    5. Implemented methods should work with arrays assuming the last index representing the `h, k, l` coordinates.
-
-        
-    Transformation notes
-    --------------------
-    A: ndarray((3,3))
-
-        Transforms a direct lattice coordinates into an cartesian coordinates system. Upper triangle matrix.
-        [u,v,w] -> [x,y,z] (Angstroems)
-
-
-    B: ndarray((3,3))
-
-        Transforms a reciprocal lattice point into an orthonormal coordinates system.
-        (h,k,l) -> [kx,ky,kz] (1/Angstroem)
-
+    1. The crystal frame `xyz` is one right-handed Cartesian frame for direct and reciprocal
+       space (CONV-0004):
+        - a along +x,
+        - b in the xy plane, with y > 0,
+        - c with z > 0, so c* along +z.
+       Neither b nor b* is along y, unless the angles of the cell make it so.
+    2. Vectors are columns, and matrices hold basis vectors as columns (CONV-0001):
+        - r_xyz = A (u,v,w), in angstrom; A is upper triangular,
+        - Q_xyz = B (h,k,l), in 1/angstrom; B is lower triangular.
+    3. B carries the 2pi, so A.T @ B = 2pi eye(3) and |Q| = 2pi/d (CONV-0003).
+       (h,k,l) never carry it.
+    4. The phase is Q_xyz . r_xyz = 2pi (hu + kv + lw).
+    5. Methods take arrays of any shape, with the three components on the last axis.
     """
 
     def __init__(self, lattice_pars: Sequence[float]):
         self._lattice_parameters = _check_parameters(lattice_pars)
 
-        # A matrix follows convention 1.
+        # A matrix follows convention 1 (CONV-0004)
         self._A = self._constructA(*self._lattice_parameters)
 
         # B matrix based on the perpendicularity condition to A
@@ -207,12 +183,10 @@ class Lattice(object):
     # Defining properties
     @property
     def A(self):
-        '''Crystal axes in orthonormal system, ie a||x, b in xy plane, c accordingly.
-        Upper triangle matrix.
+        '''Direct basis vectors a, b, c as columns, in the crystal frame, in angstrom.
+        Upper triangular: a along +x, b in the xy plane with y > 0, c with z > 0 (CONV-0004).
 
-        Transforms a real lattice point into an orthonormal coordinates system.
-        A * [u,v,w] -> [x,y,z] (Angstroems)
-
+        Transforms fractional coordinates to Cartesian ones: r_xyz = A (u,v,w).
 
         Shortcut to define lattice vectors:
         >>> a, b, c = A.T
@@ -221,11 +195,11 @@ class Lattice(object):
 
     @property
     def B(self):
-        '''Reciprocal crystal axes in orthonormal system, perpendicular to real axes.
-        By definition `b* || y`.
+        '''Reciprocal basis vectors a*, b*, c* as columns, in the crystal frame, in 1/angstrom.
+        Lower triangular, with c* along +z (CONV-0004). It carries the 2pi: A.T @ B = 2pi eye(3)
+        (CONV-0003).
 
-        Transforms a reciprocal lattice point into an orthonormal coordinates system.
-        B*(h,k,l) -> [kx,ky,kz]_{crystal} (1/Angstroem)
+        Transforms reciprocal lattice coordinates to Cartesian ones: Q_xyz = B (h,k,l).
 
         Shortcut to define reciprocal lattice vectors:
         >>> astar, bstar, cstar = B.T
@@ -234,7 +208,7 @@ class Lattice(object):
 
     @property
     def G(self):
-        '''Metric tensor of the real lattice.
+        '''Metric tensor of the direct lattice, in angstrom^2.
         G = A.T @ A
         '''
         return _read_only(self._G)
@@ -242,7 +216,7 @@ class Lattice(object):
 
     @property
     def Gstar(self):
-        '''Metric tensor of the reciprocal lattice.
+        '''Metric tensor of the reciprocal lattice, in 1/angstrom^2.
         Gstar = B.T @ B
 
         Allows to calculate products of vector in hkl base.
@@ -305,7 +279,7 @@ class Lattice(object):
 
     @property
     def reciprocal_volume(self) -> float:
-        """Volume of the reciprocal unit cell in [1/A^3]. What about the pi factor?"""
+        """Volume of the reciprocal unit cell in [1/A^3], (2pi)^3/volume (CONV-0003)."""
         return np.sqrt(np.linalg.det(self.Gstar))
 
     #################################################################################################
@@ -314,7 +288,7 @@ class Lattice(object):
     @ensure_shape(uvw=(...,3))
     def uvw2xyz(self, uvw: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate direct cartesian coordinates [x,y,z] from direct lattice coordinates [u,v,w].
+        Calculate direct cartesian coordinates [x,y,z] (crystal frame, angstrom) from direct lattice coordinates [u,v,w].
         
         Parameters:
             uvw : array_like
@@ -328,7 +302,7 @@ class Lattice(object):
     @ensure_shape(xyz=(...,3))
     def xyz2uvw(self, xyz: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate the direct lattice coordinates [u,v,w] based on the direct cartesian coordinates [x,y,z].
+        Calculate the direct lattice coordinates [u,v,w] based on the direct cartesian coordinates [x,y,z] (crystal frame, angstrom).
         
         Parameters:
             xyz: array_like
@@ -342,7 +316,7 @@ class Lattice(object):
     @ensure_shape(hkl=(...,3))
     def hkl2xyz(self, hkl: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate reciprocal cartesian coordinates (kx,ky,kz) based on the reciprocal lattice coordinates (h,k,l).
+        Calculate reciprocal cartesian coordinates (kx,ky,kz) (crystal frame, 1/angstrom, with the 2pi) based on the reciprocal lattice coordinates (h,k,l).
                      
         Parameters
         ----------
@@ -359,7 +333,8 @@ class Lattice(object):
     @ensure_shape(xyz=(...,3))
     def xyz2hkl(self, xyz: Sequence[float]) -> np.ndarray[float]:
         '''
-        Calculate the reciprocal lattice coordinates (h,k,l) from the reciprocal cartesian coordinates (kx,ky,kz).
+        Calculate the reciprocal lattice coordinates (h,k,l) from the reciprocal cartesian coordinates (kx,ky,kz)
+        (crystal frame, 1/angstrom, with the 2pi).
         
         Parameters
         ----------
@@ -472,7 +447,7 @@ class Lattice(object):
 
     @ensure_shape(hkl=(...,3))
     def scattering_angle(self, hkl: np.ndarray, wavelength: float) -> np.ndarray:
-        u"""Returns the detector angle two-theta [rad] for a given reciprocal
+        u"""Returns the detector angle two-theta [degrees] for a given reciprocal
         lattice vector [rlu] and incident wavelength [A].
 
         Parameters
@@ -486,13 +461,13 @@ class Lattice(object):
         Returns
         -------
         two_theta : array_like (...)
-            The scattering angle two-theta i nradians.
+            The scattering angle two-theta in degrees.
             Shape follows the input signature with reduced last dimension.
 
         """
         logger.warning('This method is deprecated. Use `get_tth` instead.')
 
-        return 2*np.arcsin( wavelength*self.get_Q(hkl)/4/np.pi )
+        return self.get_tth(hkl, wavelength)
     
     # Coordinate transforms
     @ensure_shape(hkl=(...,3))
@@ -509,21 +484,28 @@ class Lattice(object):
         Returns
         -------
         tth: ndarray
-            Scattering angles in radians.
+            Scattering angles in degrees.
+
+        Raises
+        ------
+        ValueError
+            If the wavelength is not finite and positive, or too long to reach one of the `hkl`,
+            i.e. |Q| > 4pi/wavelength.
         '''
         
-        Q_lengths = self.get_Q(hkl)        
-        y = wavelength*Q_lengths/(4*np.pi)
-        try:
-            theta = np.arcsin(y)
-        except RuntimeWarning:
-            raise ValueError('Wavelength too long to be able to reach the selected hkl.')
-            
-        return 2*theta
-    
-    
+        if not np.all(np.isfinite(wavelength)) or not np.all(np.greater(wavelength, 0)):
+            raise ValueError(f'The wavelength must be finite and larger than 0 angstrom, got {wavelength}')
+
+        sine = wavelength*self.get_Q(hkl)/(4*np.pi)
+        if not np.all(sine <= 1 + config.tolerances.numeric):
+            raise ValueError(f'Wavelength {wavelength} angstrom is too long to reach every selected hkl')
+
+        # Rounding can put exact backscattering slightly above 1
+        return 2*np.degrees(np.arcsin(np.minimum(sine, 1)))
+
+    @ensure_shape(v1=(3,), v2=(...,3))
     def get_angle_between_planes(self, v1, v2) -> float:
-        r"""Returns the angle :math:`\phi` [rad] between two reciprocal lattice
+        r"""Returns the angle :math:`\phi` [degrees] between two reciprocal lattice
         vectors (or planes as defined by the vectors normal to the plane).
 
         Parameters
@@ -531,25 +513,30 @@ class Lattice(object):
         v1 : array_like (3)
             First reciprocal lattice vector in units r.l.u. 
 
-        v2 : array_like (3,...)
+        v2 : array_like (...,3)
             Second reciprocal lattice vector in units r.l.u.
 
         Returns
         -------
         phi : float (...)
-            The angle between v1 and v2 in radians.
+            The angle between v1 and v2 in degrees.
+
+        Raises
+        ------
+        ValueError
+            If v1 or one of v2 is zero.
 
         Notes
         -----
-        Uses the `Gstar` matrix again and the fact that `Gstar=B B.T` such that
-        `v1.Gstar.v2` is the cosine between v1-v2.
+        Uses the `Gstar` matrix again and the fact that `Gstar = B.T @ B` such that
+        `v1.Gstar.v2` is the scalar product of v1 and v2.
         Due to rounding errors the cosine(v1,v2) is clipped to [-1,1].
         """
-        v1v2_cosine = np.einsum('i,ij,...j->...', v1, self.Gstar, v2)
-        v1 = self.get_Q(v1)
-        v2 = self.get_Q(v2)
+        Q1, Q2 = self.get_Q(v1), self.get_Q(v2)
+        if not np.all(Q1*Q2):
+            raise ValueError('There is no angle to a zero reciprocal lattice vector')
 
-        return np.arccos( np.clip(v1v2_cosine / (v1*v2), -1, 1) )
+        return np.degrees(np.arccos(np.clip(self.get_scalar_product(v1, v2) / (Q1*Q2), -1, 1)))
     
     @ensure_shape(main_qs=(...,3))
     def make_qPath(self, main_qs: list, Nqs: Union[int, list[int]], return_Qinc: bool=False) -> np.ndarray:
@@ -609,54 +596,47 @@ class Lattice(object):
 
 class LatticeOriented(Lattice):
     '''
-    Object representing the lattice of an oriented crystal. Facilitates transformations between Cartesian and lattice
-    coordinates as well as direct and reciprocal space.
-    
-    Conventions:
-        1. Lattice vectors are positioned in the Cartesian coordinates as:
-            - a || x
-            - b* || y
-            - c to complete RHS
-        2. All matrices, so for both direct and reciprocal space, are represented for column vectors.
-        3. `B` matrix contains the 2pi factor. Consequently B.T @ A = 2pi eye(3,3). Transposition due to pt 3.
-        4. The phase factors are (i) exp(i k r_xyz) and (ii) exp(2 pi i Q r_uvw). 
-           So in lattice coordinates we use 2pi, in cartesian coordinates we don't.
-    
+    Lattice of a mounted crystal: a `Lattice` with the orientation U. Facilitates transformations between
+    Cartesian and lattice coordinates as well as direct and reciprocal space.
+
     The lattice and its orientation are fixed once made. `replace` gives a copy with another
     orientation or other lattice parameters.
-    
-    Attirbutes:
-        lattice_parameters: ndarray((6))
-            List containing `a,b,c,alpha, beta, gamma` lattice parameters. Lengths in angstroems, angles in degrees.
-        A : ndarray((3,3))
-            Transforms a direct lattice point into cartesian coordinates system. Upper triangle matrix.
-            [u,v,w] -> [x,y,z] (Angstroems)
-        B : ndarray((3,3))
-            Transforms a reciprocal lattice point into an cartesian coordinates system with 2pi factor. Upper triangle matrix.
-            (h,k,l) -> [kx,ky,kz] (1/Angstroem)
-        U : ndarray((3,3))
-            Orientation matrix that relates the cartesian lattice coordinate system into the diffractometer/lab coordinates
-            [kx,ky,kz]_{crystal} -> [kx,ky,kz]_{lab}
-        UA : ndarray((3,3))
-            Transforms a direct lattice point into lab coordinate system.
-            (u,v,w) -> [x,y,z]_{lab} (Angstroem)
-        UB : ndarray((3,3))
-            Transforms a reciprocal lattice point into lab coordinate system.
-            (h,k,l) -> [kx,ky,kz]_{lab} (1/Angstroem)
+
+    Conventions
+    -----------
+    Those of `Lattice`, and (CONV-0005):
+
+    1. The sample frame is a right-handed Cartesian frame fixed to the sample. U is a proper rotation
+       from the crystal frame to the sample frame, for direct and reciprocal vectors alike:
+       v_sample = U v_xyz.
+    2. Two reflections o1, o2, not parallel, fix U: o1 is along +x and o2 in the xy plane with y > 0,
+       so their cross product is along +z. The xy plane is the scattering plane.
+    3. `xyz` is the crystal frame, as in `Lattice`. The sample frame is always called `sample`.
+    4. The sample frame isn't the lab frame: the rotation on the instrument comes after U and isn't
+       set here.
+
+    Attributes
+    ----------
+    Those of `Lattice`, and:
+
+    U : ndarray((3,3))
+        Orientation matrix, crystal frame to sample frame.
+    UA : ndarray((3,3))
+        Direct basis vectors as columns, in the sample frame: r_sample = UA (u,v,w), in angstrom.
+    UB : ndarray((3,3))
+        Reciprocal basis vectors as columns, in the sample frame: Q_sample = UB (h,k,l), in 1/angstrom,
+        with the 2pi.
     '''
 
     def __init__(self, lattice_pars: list[float], orientation: Union[None, tuple, np.ndarray]=None):
         '''
-        Object representing crystal lattice and coordinate system in cartesian space.
-
-        Parameters:
-        -----------
-
-        lattice parameters: [a,b,c,alpha,beta,gamma]
+        Parameters
+        ----------
+        lattice_pars : (a, b, c, alpha, beta, gamma)
             Lattice lengths in Angstroem, lattice angles in degrees.
         
         orientation : None
-            Identity matrix
+            U is the identity matrix: the sample frame is the crystal frame.
         orientation : (hkl1_tuple, hkl2_tuple)
             hkl1 is put along `+x` and hkl2 in the `xy` plane, with `y > 0`. Only their
             directions matter.

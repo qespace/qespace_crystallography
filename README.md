@@ -38,6 +38,7 @@ from qespace_crystallography.lattice import Lattice, LatticeOriented
 lattice = Lattice((4, 5, 7, 85, 100, 115))                      # Å, degrees
 warmer = lattice.replace(a=4.02)
 m_xyz = lattice.abc2xyz((1, 1, 0))                              # a published moment, crystal frame
+lattice.get_tth((1, 0, 0), wavelength=1.5)                      # 2θ in degrees, wavelength in Å
 
 # (1, 1, 0) along +x of the sample frame, (-1, 2, 1) in its xy plane with y > 0
 mounted = LatticeOriented((4, 5, 7, 85, 100, 115), orientation=((1, 1, 0), (-1, 2, 1)))
