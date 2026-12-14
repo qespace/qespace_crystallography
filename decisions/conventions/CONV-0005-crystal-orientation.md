@@ -32,9 +32,13 @@ mounted, and z is then the normal of that plane. The same rule as
 instrument:CONV-0004, so a UB passes between the two without a conversion
 (maintainer, 2026-12-14).
 
-Alternative: the U of Busing and Levy (1967, DOI 10.1107/S0365110X67000970)
-is found from the measured angles of two reflections, in the frame of the
-innermost axis of the diffractometer.
+Alternatives:
+- o₁ along −x, z unchanged, so that o₂ has y < 0: a practical choice when a
+  sample is mounted on a triple-axis spectrometer (maintainer, 2026-12-14).
+  It is the frame above turned by 180° about z.
+- The U of Busing and Levy (1967, DOI 10.1107/S0365110X67000970) is found from
+  the measured angles of two reflections, in the frame of the innermost axis
+  of the diffractometer.
 
 ## Consequences
 
@@ -43,6 +47,8 @@ innermost axis of the diffractometer.
   together, and Q_sample stays the same.
 - Only the directions of o₁ and o₂ matter, not their lengths. Reversing o₂
   turns the crystal by 180° about x.
+- The mounting with o₁ along −x is reached with the same rule by giving −o₁
+  and −o₂. Giving −o₁ with o₂ also turns z over.
 - (UB)ᵀ UB = (2π)² G⁻¹, with G the metric tensor of the direct lattice, and
   det UB > 0.
 - The sample frame isn't the lab frame: the rotation of the sample on the
