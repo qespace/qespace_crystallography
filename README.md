@@ -43,7 +43,8 @@ uv run pytest    # tests
 ```
 
 - [DEV.md](DEV.md): commands, dependencies, versioning and releases
-- [ARCHITECTURE.md](ARCHITECTURE.md): module map, conventions, numerical tolerances, test layout
+- [ARCHITECTURE.md](ARCHITECTURE.md): module map, numerical tolerances, test layout
+- [decisions/](decisions/): physics conventions and design decisions (drafts)
 - [CLAUDE.md](CLAUDE.md): rules for AI coding agents working on the project
 - [PLAN.md](PLAN.md): current work
 

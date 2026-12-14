@@ -48,20 +48,28 @@ Lattice  ←── lattice.py
 └── Crystal(Lattice)  ←── crystal.py  (atoms + MSG)
 ```
 
-## Key conventions
+## Conventions and design decisions
 
-| Convention | Detail |
+The physics conventions are CONVs in `decisions/conventions/`, the design decisions ADRs in
+`decisions/adr/`. All are drafts until the maintainer accepts them.
+
+| Record | Content |
 |---|---|
-| Atomic positions | `r` stored as `Fraction` array in **uvw** (crystal) coordinates |
-| Magnetic moments | `m` in **xyz** (Cartesian) coordinates |
-| Reciprocal lattice | `B` matrix includes `2π` factor; `A.T @ B = 2πI` |
-| Atom ordering | **Magnetic atoms first** in all lists |
-| Translation normalization | Always `% 1`, kept in `[0, 1)` as `Fraction` |
-| Time reversal | `+1` = no reversal, `-1` = reversal; affects axial vector transforms |
-| Hashing of SymOps | Based on raw components: `(matrix.tobytes(), tuple(translation), time_reversal)` |
+| CONV-0001 | Vectors as columns, matrices of vectors, rotations |
+| CONV-0002 | Units: Å, degree, μ_B |
+| CONV-0003 | 2π in the reciprocal basis |
+| CONV-0004 | Cartesian frame of the crystal: a along x, c* along z |
+| CONV-0005 | Orientation of a mounted crystal, U and UB |
+| CONV-0006 | Symmetry operations, time reversal, magnetic moments |
+| ADR-0001 | Exact arithmetic for symmetry |
+| ADR-0002 | The basis of a vector is explicit in its name |
 
-These are the state of the code, not decided conventions: those are CONVs in `decisions/conventions/`
-(OPEN: no CONV is recorded yet).
+Where the code doesn't follow them yet: `AUDIT.md` (A9, A10, A14 to A16, A21 to A24).
+
+Design of the code that no ADR records yet:
+
+- Atoms are ordered with the magnetic ones first; not so for symmetry-generated atoms (`AUDIT.md` A1).
+- Operations are hashed on their raw components: `(matrix.tobytes(), tuple(translation), time_reversal)`.
 
 ## Numerical tolerances (`config.py`)
 
