@@ -55,8 +55,9 @@ References:
 
 ## Consequences
 
-- The orthohexagonal cell (a, a+2b, c) can't hold a 3-fold or 6-fold axis, nor
-  every mirror of a hexagonal lattice: W would have halves. Of the 24
+- The orthohexagonal cell (a, a+2b, c) can't hold a 3-fold or 6-fold axis, and
+  holds only some of the mirrors and 2-fold axes of a hexagonal lattice: the
+  other W would have halves. Of the 24
   operations of 6/mmm, 8 stay integer there. The hexagonal cell is used
   instead.
 - A group in the OG description is brought to the magnetic cell first. Read
@@ -70,8 +71,9 @@ References:
 - h is a vector fixed to the crystal, so Q′ = R Q. For the 3-fold axis
   (−y, x−y, z), (1, 0, 0) goes to (−1, 1, 0); W h would be (0, 1, 0), of the
   same length but another direction. The wavevector of an excitation also
-  changes sign with time: q′ = θ W⁻ᵀ q.
-- Published moments are given along unit vectors parallel to a, b, c. With D
+  changes sign with time and isn't covered here.
+- Published moments are usually given along unit vectors parallel to a, b, c
+  (magnetic CIF dictionary, `_atom_site_moment.crystalaxis`). With D
   the diagonal matrix of the lengths a, b, c, they become Cartesian by
   m_xyz = A D⁻¹ m, and transform with θ det(W) D W D⁻¹, not with W.
 - Incommensurate structures have no such cell and aren't covered.

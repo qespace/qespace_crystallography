@@ -33,7 +33,8 @@ instrument:CONV-0004, so a UB passes between the two without a conversion
 (maintainer, 2026-12-14).
 
 Alternative: the U of Busing and Levy (1967, DOI 10.1107/S0365110X67000970)
-is found from measured diffractometer angles, in the frame of the instrument.
+is found from the measured angles of two reflections, in the frame of the
+innermost axis of the diffractometer.
 
 ## Consequences
 
