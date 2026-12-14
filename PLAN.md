@@ -41,10 +41,12 @@ how the code exposes it (names, arguments, shapes).
    CONV, that is a finding for `AUDIT.md`.
 3. Where the code leaves a choice open, or does two things, the CONV says so
    as `OPEN:`. The advisor proposes; the maintainer decides.
-4. Where another package or a research convention already holds the same
-   rule, the CONV agrees with it and cites its ID, or says why not. Checked by
-   the QESPACE advisor on 2026-12-14 for `instrument:`, `cft:` and
-   `research:`.
+4. A CONV is compared with the conventions of other packages and of the
+   workspace; a difference is raised with the maintainer. It cites only the one
+   it was adopted from, once, in the *Rationale*, with owner and ID, and can be
+   understood without it. A convention that merely agrees isn't cited
+   (maintainer, 2026-12-14). Last compared by the QESPACE advisor on
+   2026-12-14.
 5. Every CONV is `status: draft`. Its test (CLAUDE.md 7.6) is written after
    acceptance, by an implementer. A CONV holds no test, no numbers from runs
    and no state of the code; those go to `AUDIT.md`.

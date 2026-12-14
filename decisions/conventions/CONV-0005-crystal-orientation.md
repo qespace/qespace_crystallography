@@ -28,9 +28,9 @@ Their cross product is then along +z.
 ## Rationale
 
 Two reflections in the scattering plane are what is known when a crystal is
-mounted, and z is then the normal of that plane. The same rule as
-instrument:CONV-0004, so a UB passes between the two without a conversion
-(maintainer, 2026-12-14).
+mounted, and z is then the normal of that plane (maintainer, 2026-12-14). The
+side of o₂, y > 0, is adopted from instrument:CONV-0004; without it two
+orientations would fit.
 
 Alternatives:
 - o₁ along −x, z unchanged, so that o₂ has y < 0: a practical choice when a

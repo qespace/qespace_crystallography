@@ -24,7 +24,7 @@ A rotation R turns the vector and leaves the frame in place:
 ## Rationale
 
 Physics texts write vectors as columns, so every change of basis reads
-x = M c. Adapted from qespace_cft:CONV-0002.
+x = M c. Adapted from cft:CONV-0002.
 
 Alternatives:
 - The International Tables write the coordinates (x, y, z) as a column and the
