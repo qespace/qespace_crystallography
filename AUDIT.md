@@ -294,6 +294,38 @@ What became of the points of `AUDIT_GPT.md`:
 Not taken over: that `in1d` is only deprecated in numpy 2, since CLAUDE.md 6.9
 avoids it either way.
 
+### From the inventory for ADR-0002 (`examples/adr_0002_names.md`)
+
+Run at `9c8de02`, through the public API.
+
+**A26. `xyz` is the crystal frame in `Lattice` and the sample frame in `LatticeOriented`.** *docs gap*.
+- Place: `hkl2xyz`, `uvw2xyz`, `xyz2hkl`, `xyz2uvw`, replaced in `LatticeOriented`.
+- Evidence: cubic, a = 4 Å, o₁ = (0, 1, 0), o₂ = (1, 0, 0): (0, 1, 0) gives
+  (0, 1.571, 0) Å⁻¹ in `Lattice` and (1.571, 0, 0) in `LatticeOriented`. The
+  docstrings are the same.
+- Fix: ADR-0002, gap G3: separate names for the sample frame.
+
+**A27. `is_in_scattering_plane` accepts every point below the plane.** *rule broken*, CLAUDE.md 6.8; a bug.
+- Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0): (0, 0, 1) gives
+  `False`, (0, 0, −1) with z = −1.571 Å⁻¹ gives `True`. It tests z < 10⁻⁷, not
+  |z|, with a fixed threshold.
+- Fix: test |z| relative to |Q|, with a tolerance from the config; or leave the
+  test to the instrument package, which asks to own it.
+
+**A28. The bond list cuts `d_uvw` to integers.** *rule broken*, CLAUDE.md 4.2; a bug.
+- Place: `Crystal.get_atomic_distances`, field `d_uvw`.
+- Evidence: atoms at (0, 0, 0) and (½, ½, ½), cubic, a = 4 Å: `d_xyz` is
+  (2, 2, 2) Å, `d_uvw` is (0, 0, 0) instead of (½, ½, ½).
+- Fix: store `d_uvw` with fractions; only `n_uvw` is an integer triplet.
+
+**A29. The bond list misses bonds in an oblique cell.** a bug.
+- Evidence: cell 4, 5, 7 Å; 85°, 100°, 115°; atoms at (0.1, 0.2, 0.3) and
+  (0.6, 0.7, 0.9), dmax = 8 Å: 63 entries, a direct count over ±6 cells gives
+  66. In two cubic cells the numbers agree (110, 18).
+- Likely cause: the range of cells comes from dmax/a, dmax/b, dmax/c, not from
+  the spacing of the planes, and it is one cell shorter on the positive side.
+- Fix: the range from the plane spacings, with a direct count as the test.
+
 ### Known, not yet reviewed in detail
 
 - Logging is configured at import (`qespace_crystallography/__init__.py`,

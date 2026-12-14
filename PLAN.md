@@ -10,10 +10,10 @@
    1. decisions by the maintainer: the licence and the numpy floor with
       `qespace_instrument` (A20); whether a lattice can be changed after it is
       made (A19); how changed units and names are released (A10, ADR-0002);
-   2. lattice and orientation: A8, A9, A10, A18, A19, checked against the
+   2. lattice and orientation: A8, A9, A10, A18, A19, A26, A27, checked against the
       numbers and the checks N1 to N7 of `INSTR2CRYSTALLOGRAPHY.md`;
    3. symmetry: A13, A21 to A25, then ADR-0001 with its tests (A14 to A16);
-   4. names and atoms: ADR-0002, A11, A17.
+   4. names, atoms and bonds: ADR-0002, A11, A17, A28, A29.
 
 ## Now: extract the conventions as draft CONVs
 
@@ -67,7 +67,7 @@ how the code exposes it (names, arguments, shapes).
 | CONV-0005 | orientation U and UB | |
 | CONV-0006 | symmetry operations, magnetic moment, (h, k, l) | |
 | ADR-0001 | exact arithmetic (chosen) | how decimals are read and special positions recognised, `AUDIT.md` A16 |
-| ADR-0002 | basis suffixes in names | name of the coordinate triplets |
+| ADR-0002 | basis suffixes in names | gaps G1 to G6 of `examples/adr_0002_names.md`, name of the coordinate triplets |
 
 No CONV, by the maintainer's decision or for lack of a use:
 - coordinates of atoms and moments: in CONV-0004, ADR-0001 and ADR-0002;
