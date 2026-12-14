@@ -26,8 +26,8 @@ to remember between the two. The maintainer's choice (2026-12-13), the same
 as instrument:CONV-0002.
 
 Alternative: a·a* = 1, the crystallographic definition (International
-Tables, Vol. B, Section 1.1.2), also used by Busing and Levy for their B matrix. There |Q| = 1/d, and the
-wavevector is 2πQ.
+Tables, Vol. B, Section 1.1.2), also used by Busing and Levy for their B
+matrix. There |Q| = 1/d, and the wavevector is 2πQ.
 
 ## Consequences
 
