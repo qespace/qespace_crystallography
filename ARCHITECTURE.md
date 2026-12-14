@@ -63,6 +63,7 @@ The physics conventions are CONVs in `decisions/conventions/`, the design decisi
 | CONV-0006 | Symmetry operations, time reversal, magnetic moments |
 | ADR-0001 | Exact arithmetic for symmetry |
 | ADR-0002 | The basis of a vector is explicit in its name |
+| ADR-0003 | A lattice is fixed once it is made |
 
 Where the code doesn't follow them yet: `AUDIT.md` (A9, A10, A14 to A16, A21 to A24).
 

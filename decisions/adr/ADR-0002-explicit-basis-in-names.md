@@ -89,13 +89,14 @@ OPEN: whether the property `str` of a magnetic operation, which repeats
 ## Consequences
 
 - The position and moment of an atom, the vector arguments of operations and
-  groups, and the constructors of groups from strings are renamed. This breaks the public
-  API (CLAUDE.md 9.2); a deprecated alias stays for one minor version.
+  groups, and the constructors of groups from strings are renamed. This breaks
+  the public API (CLAUDE.md 9.2). Nothing is released yet, so no deprecated
+  aliases are kept (maintainer, 2026-12-14).
 - Moments from sources that give components along a, b, c, such as magnetic
   CIF files, are converted by the formula of CONV-0006. The lattice must exist
   before the atom.
-- `abc` names the lengths a, b, c of a lattice today. Beside the suffix `_abc`
-  it has a second meaning, to be settled when this is implemented.
+- `abc` is only a suffix. The lengths and angles of a lattice, today `abc` and
+  `abg`, are called `lengths` and `angles`.
 - For a mounted crystal, code that reads `_xyz` as the sample frame gets other
   numbers (`AUDIT.md` A26).
 - The name of a string doesn't show its notation, so the docstring and the error

@@ -20,11 +20,12 @@ change in between, so all of it holds for `287e639`.
 
 ## Summary
 
-### High (9)
+### High (10)
 
 | ID | Issue | Area |
 |---|---|---|
 | A9 | UB from two reflections puts the second out of the plane | lattice |
+| A19 | UB stays old when a lattice parameter is changed | lattice |
 | A27 | every point below the scattering plane counts as in it | lattice |
 | A22 | a symmetry that doesn't fit the lattice changes moments | symmetry |
 | A21 | an anti-translation by a whole cell becomes time reversal | symmetry |
@@ -34,13 +35,12 @@ change in between, so all of it holds for `287e639`.
 | A29 | the bond list misses bonds in an oblique cell | bonds |
 | A20 | licence and numpy floor don't fit `qespace_instrument` | decision |
 
-### Medium (16)
+### Medium (15)
 
 | ID | Issue | Area |
 |---|---|---|
 | A10 | angles are returned in radians, against CONV-0002 | lattice |
 | A18 | impossible lattices and orientations are accepted | lattice |
-| A19 | UB stays old when the lattice is changed in place | lattice |
 | A26 | `xyz` means the crystal or the sample frame | lattice |
 | A32 | `lattice_type` refuses valid lattices | lattice |
 | A11 | operations don't say in which components a vector is | symmetry |
@@ -92,12 +92,14 @@ change in between, so all of it holds for `287e639`.
   old call that silently returns degrees instead of radians is off by 57.3.
 - `DEV.md` calls everything without a leading underscore public, so removing
   inherited helpers (A38) is a breaking change too.
-- Proposal: while the version is 0.y, each of these raises the minor version,
-  with a before/after example in the release message; old names stay as
-  deprecated aliases that keep the old unit.
+- Decided for now: nothing is released, so names and units change without
+  aliases (maintainer, 2026-12-14). Each such commit says what changed.
+- Open, for the time after the first release. Proposal: while the version is
+  0.y, each of these raises the minor version, with a before/after example in
+  the release message; old names stay as deprecated aliases that keep the old
+  unit.
 
-Smaller decisions are named in the issues: A1 (order of atoms), A19 (can a
-lattice be changed), A24 (warning or error), R2 (graphics). ADR-0002 leaves open
+Smaller decisions are named in the issues: A1 (order of atoms), A24 (warning or error), R2 (graphics). ADR-0002 leaves open
 whether `mSymOp.str` stays.
 
 ## Lattice and orientation
@@ -116,9 +118,9 @@ whether `mSymOp.str` stays.
 - Place: `LatticeOriented.is_in_scattering_plane`.
 - Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0): (0, 0, −1), with
   z = −1.571 Å⁻¹, gives `True`. The test is z < 10⁻⁷, not |z|.
-- Fix: |z| relative to |Q|, with a tolerance from the config. Or remove it:
-  `qespace_instrument` wants to own this test, since what counts as "in the
-  plane" depends on the instrument.
+- Fix: |z| relative to |Q|, with a tolerance from the config. The test stays in
+  this package (maintainer, 2026-12-14); `qespace_instrument` plans its own,
+  since what counts as "in the plane" depends on the instrument.
 
 **A10. Angles are returned in radians.** *medium*, CONV-0002.
 - Place: `get_tth`, `scattering_angle` (deprecated), `get_angle_between_planes`.
@@ -130,14 +132,21 @@ whether `mSymOp.str` stays.
 - Evidence: angles (60°, 60°, 170°) give a volume of `nan`. Parallel
   reflections (1, 1, 0), (2, 2, 0) give a UB, and so does o₁ = (0, 0, 0).
   Negative lengths are refused.
+  U = diag(1, 1, −1) is accepted, which is no rotation. One reflection alone
+  is documented to go along +z, but (0, 0, −1) goes along −z.
 - Fix: an error that names the cause, also for infinite values and nearly
   parallel reflections.
 
-**A19. UB stays old when the lattice is changed in place.** *medium*
-- Evidence: a = 4 Å, then `lattice_parameters[0] = 8`: the lattice says a = 8 Å,
-  UB₁₁ stays 1.571 Å⁻¹ instead of 0.785.
-- Fix, to be decided: a lattice that can't be changed, with an easy changed
-  copy (the advisor's recommendation), or everything calculated anew.
+**A19. UB stays old when a lattice parameter is changed.** *high*, ADR-0003.
+- Place: the setters `a`, `b`, `c`, `alpha`, `beta`, `gamma`, in
+  `LatticeOriented`; `lattice_parameters` and the matrices, which can be changed
+  in place in any lattice.
+- Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0), then `lattice.a = 8`:
+  |Q| of (1, 0, 0) is 0.785 Å⁻¹ by `get_Q`, right, and 1.571 by `hkl2xyz`, old.
+  `lattice.A[0, 0] = 99` is accepted. In a crystal with a 4-fold axis `a = 5`
+  is accepted, with b = 4 (see A22).
+- Fix: a lattice is fixed once it is made, and a change gives a copy
+  (maintainer, 2026-12-14; ADR-0003).
 
 **A26. `xyz` means the crystal or the sample frame.** *medium*, ADR-0002.
 - Place: `hkl2xyz`, `uvw2xyz`, `xyz2hkl`, `xyz2uvw`, replaced in
@@ -150,7 +159,7 @@ whether `mSymOp.str` stays.
 - Evidence: a `ValueError` for (4, 5, 5 Å; 90°, 90°, 90°), (4, 5, 4; 90, 100, 90)
   and (4, 5, 6; 80, 80, 100). Equal parameters by accident, or a tetragonal
   axis other than c, aren't foreseen.
-- Fix: cover them, or remove the property; `qespace_instrument` doesn't use it.
+- Fix: remove the property (maintainer, 2026-12-14).
 
 **A8. Lattice docstrings state a frame the code doesn't use.** *low*
 - Evidence: "a || x, b* || y" and "B ... upper triangle matrix"; the code has
@@ -302,6 +311,7 @@ whether `mSymOp.str` stays.
   effects.
 
 **A37. The six accepted CONVs have no tests.** *medium*, CLAUDE.md 7.6.
+- The lattice has none at all: `tests/test_lattice.py` is a stub.
 - Each test names its CONV. What each has to tell apart:
 
   | CONV | Case |
