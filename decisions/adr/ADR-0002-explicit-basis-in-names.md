@@ -39,11 +39,12 @@ Option 1 (maintainer, 2026-12-12). The quantity comes first, the basis second:
 
 | Suffix | Components | Examples |
 |---|---|---|
-| `_uvw` | fractional, direct lattice | `r_uvw` |
+| `_uvw` | fractional, direct lattice | `r_uvw`, `d_uvw`, `n_uvw` |
 | `_hkl` | fractional, reciprocal lattice | `Q_hkl` |
-| `_xyz` | Cartesian, crystal frame | `r_xyz`, `Q_xyz`, `m_xyz` |
+| `_xyz` | Cartesian, crystal frame | `r_xyz`, `Q_xyz`, `m_xyz`, `g_xyz` |
 | `_sample` | Cartesian, sample frame | `Q_sample` |
 | `_lab` | Cartesian, lab frame; kept for packages that know the instrument | `Q_lab` |
+| `_abc` | along unit vectors parallel to a, b, c; only to read published values | `m_abc` |
 
 These are unique without encoding every property:
 
@@ -52,7 +53,20 @@ These are unique without encoding every property:
 - Direct or reciprocal follows from the quantity (r, m or Q).
 - Only Cartesian components need a frame.
 
-A magnetic moment is given in Cartesian components only, `m_xyz`.
+Further rules (maintainer, 2026-12-14; the cases are in
+`examples/adr_0002_names.md`):
+
+- **`n` is only the index of a unit cell**, the integer triplet `n_uvw`. Axes of
+  rotations and normals of planes are `axis_...`.
+- **A name doesn't say that components are integers.** A function that needs
+  integers checks for them.
+- **`_xyz` is always the crystal frame**, also for a mounted crystal. The sample
+  frame has its own conversions, `hkl2sample` and `uvw2sample`.
+- **A magnetic moment is stored as `m_xyz` only.** A lattice offers a conversion
+  from `_abc`, `abc2xyz`, so a published moment is converted where the atom is
+  made. Nothing stores or returns `_abc`.
+- **Tensors take the same suffixes as vectors**, such as `g_xyz` for the
+  g-tensor: their components have a frame too.
 
 These carry no suffix, and their docstring names the bases instead:
 
@@ -72,7 +86,16 @@ OPEN: the new name of the coordinate triplets of operations (e.g.
   groups, and the triplet constructors are renamed. This breaks the public
   API (CLAUDE.md 9.2); a deprecated alias stays for one minor version.
 - Moments from sources that give components along a, b, c, such as magnetic
-  CIF files, are converted where they are read, by the formula of CONV-0006.
+  CIF files, are converted by the formula of CONV-0006. The lattice must exist
+  before the atom.
+- `abc` names the lengths a, b, c of a lattice today. Beside the suffix `_abc`
+  it has a second meaning, to be settled when this is implemented.
+- For a mounted crystal, code that reads `_xyz` as the sample frame gets other
+  numbers (`AUDIT.md` A26).
 - Every new public name that holds vector components takes a suffix from the
   table; a test goes over the public API, with a list of exceptions. The test
   sees the spelling only, not whether the suffix is true.
+- This ADR is tried in the implementation before it is accepted (CLAUDE.md
+  11.5). Tests with numbers, on an oblique lattice: every conversion and its
+  inverse; `_xyz` and `_sample` differ for a mounted crystal and `_xyz` equals
+  that of the unmounted one; a published moment keeps its magnitude.
