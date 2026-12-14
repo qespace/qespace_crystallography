@@ -1,6 +1,434 @@
 r"""Tests of `qespace_crystallography.lattice`
 
-Stub, to be implemented. Objects to cover:
-- `Lattice`
-- `LatticeOriented`
+Expected values come from the lattice parameters alone or from the reference case
+R-UB of `AUDIT.md`, never from the matrices of the lattice under test. The cells
+are triclinic, since a cubic one hides most errors. Lengths in Å, reciprocal
+lengths in 1/Å, angles in degrees.
 """
+import numpy as np
+import pytest
+
+import qespace_crystallography.config as config
+from qespace_crystallography.lattice import Lattice, LatticeOriented
+
+# The cell of R-UB, the cell of A10, and one with three obtuse angles
+CELLS = [(4, 5, 7, 85, 100, 115), (3.1, 4.7, 5.3, 81, 97, 113), (6.2, 3.3, 9.1, 104, 118, 95)]
+CELL = CELLS[0]
+
+# R-UB: o1 = (1, 1, 0), o2 = (-1, 2, 1) in CELL
+O1, O2 = (1, 1, 0), (-1, 2, 1)
+R_UB = np.array([[ 1.541866812,  1.107158617, 0.084070470],
+                 [-0.780841855,  0.780841855, 0.191814423],
+                 [ 0.295722983, -0.295722983, 0.887168948]])
+
+NAMES = ('a', 'b', 'c', 'alpha', 'beta', 'gamma')
+HKLS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 2, -1), (-3, 1, 2), (0.5, 0, 1.25)]
+
+A9 = pytest.mark.xfail(strict=True, raises=AssertionError, reason='A9: o2 leaves the plane')
+
+
+#########################################################################################
+# Independent calculations, from the lattice parameters alone
+
+def metric(cell):
+    '''Metric tensor of the direct lattice (Å²): the scalar products of a, b, c.'''
+    a, b, c = cell[:3]
+    ca, cb, cg = np.cos(np.radians(cell[3:]))
+    return np.array([[a*a, a*b*cg, a*c*cb], [a*b*cg, b*b, b*c*ca], [a*c*cb, b*c*ca, c*c]])
+
+def cell_volume(cell):
+    '''Volume of the cell (Å³), International Tables formula.'''
+    ca, cb, cg = np.cos(np.radians(cell[3:]))
+    return np.prod(cell[:3]) * np.sqrt(1 - ca**2 - cb**2 - cg**2 + 2*ca*cb*cg)
+
+def inverse_d_squared(cell, hkl):
+    '''1/d² (1/Å²) of the planes (hkl), textbook formula of the triclinic cell.'''
+    a, b, c = cell[:3]
+    ca, cb, cg = np.cos(np.radians(cell[3:]))
+    sa, sb, sg = np.sin(np.radians(cell[3:]))
+    h, k, l = hkl
+    return ((h*b*c*sa)**2 + (k*a*c*sb)**2 + (l*a*b*sg)**2
+            + 2*h*k*a*b*c*c*(ca*cb - cg)
+            + 2*k*l*a*a*b*c*(cb*cg - ca)
+            + 2*h*l*a*b*b*c*(cg*ca - cb)) / cell_volume(cell)**2
+
+def Q_product(cell, hkl1, hkl2):
+    '''Q1·Q2 (1/Å²), by polarisation of 1/d².'''
+    plus = inverse_d_squared(cell, np.add(hkl1, hkl2))
+    minus = inverse_d_squared(cell, np.subtract(hkl1, hkl2))
+    return (2*np.pi)**2 * (plus - minus) / 4
+
+def angle_between(v1, v2):
+    '''Angle between two Cartesian vectors, in degrees.'''
+    return np.degrees(np.arccos(v1 @ v2 / np.linalg.norm(v1) / np.linalg.norm(v2)))
+
+def close(actual, expected, scale=None):
+    '''Equal within `config.tolerances.numeric`, relative to the largest expected component.'''
+    scale = np.max(np.abs(expected)) if scale is None else scale
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=config.tolerances.numeric*scale)
+
+
+#########################################################################################
+# Conventions
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_CONV_0001_matrices_hold_vectors_as_columns(cell):
+    '''A is not symmetric, so rows in place of columns would show.'''
+    lattice = Lattice(cell)
+    a, b, c = lattice.A[:, 0], lattice.A[:, 1], lattice.A[:, 2]
+
+    close([np.linalg.norm(v) for v in (a, b, c)], cell[:3])
+    close(lattice.G, metric(cell))
+    close(lattice.Gstar, [[Q_product(cell, q1, q2) for q2 in np.eye(3)] for q1 in np.eye(3)])
+    close(lattice.uvw2xyz((1, 2, -1)), a + 2*b - c)
+    close(lattice.hkl2xyz((1, 2, -1)), lattice.B[:, 0] + 2*lattice.B[:, 1] - lattice.B[:, 2])
+
+
+def test_CONV_0001_rotation_turns_the_vectors():
+    '''+90° about z turns x to y. The other reading, a turned frame, gives -y.'''
+    turned = LatticeOriented(CELL, orientation=np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]]))
+
+    close(turned.UA[:, 0], [0, CELL[0], 0])
+    close(turned.UA.T @ turned.UA, metric(CELL))
+
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_CONV_0002_angles_of_the_cell_in_degrees(cell):
+    '''alpha between b and c, beta between a and c, gamma between a and b.'''
+    a, b, c = Lattice(cell).A.T
+    close([angle_between(b, c), angle_between(a, c), angle_between(a, b)], cell[3:])
+
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_CONV_0003_reciprocal_basis_carries_2pi(cell):
+    lattice = Lattice(cell)
+    close(lattice.A.T @ lattice.B, 2*np.pi*np.eye(3))
+    close(lattice.volume, cell_volume(cell))
+    close(lattice.reciprocal_volume, (2*np.pi)**3 / cell_volume(cell))
+
+    hkl, uvw = np.array([0.5, 0, 1.25]), np.array([0.1, 0.2, -0.7])
+    close(lattice.hkl2xyz(hkl) @ lattice.uvw2xyz(uvw), 2*np.pi * (hkl @ uvw))
+
+
+@pytest.mark.parametrize('cell', CELLS)
+@pytest.mark.parametrize('hkl', HKLS)
+def test_CONV_0003_Q_is_2pi_over_d(cell, hkl):
+    lattice = Lattice(cell)
+    Q = 2*np.pi * np.sqrt(inverse_d_squared(cell, hkl))
+
+    close(lattice.get_Q(hkl), Q)
+    close(np.linalg.norm(lattice.hkl2xyz(hkl)), Q)
+    close(lattice.get_dspacing(hkl), 2*np.pi/Q)
+
+
+@pytest.mark.parametrize('cell', CELLS)
+def test_CONV_0004_crystal_frame(cell):
+    '''a along +x, b in the xy plane with y > 0, c with z > 0, c* along +z.'''
+    lattice = Lattice(cell)
+    A, B = lattice.A, lattice.B
+
+    close(A[:, 0], [cell[0], 0, 0])
+    close(A[2, 1], 0, scale=cell[1])
+    assert A[1, 1] > 0
+    assert A[2, 2] > 0
+    close(B[:, 2], [0, 0, 2*np.pi*np.sqrt(inverse_d_squared(cell, (0, 0, 1)))])
+    close(np.linalg.det(A), cell_volume(cell))
+
+    # b* is not along y in these cells, as the old docstrings said
+    assert abs(B[2, 1]) > 0.01 * np.linalg.norm(B[:, 1])
+
+
+@A9
+def test_CONV_0005_reference_UB():
+    '''R-UB with the signs of all components. (UB)^T UB holds for a wrong U too.'''
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+
+    np.testing.assert_allclose(mounted.UB, R_UB, rtol=0, atol=1e-8)
+    np.testing.assert_allclose(np.linalg.det(mounted.UB), 1.985345436, rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize('hkl, Q, phi, z', [
+    (( 1,  1,  0),   2.649025,    0,      0),
+    pytest.param((-1,  2,  1),   2.644845,   73.3792, 0,        marks=A9),
+    pytest.param(( 1, -2, -1),   2.644845, -106.6208, 0,        marks=A9),
+    pytest.param(( 1,  0,  0),   1.753431,  -26.8589, 0.295723, marks=A9),
+    pytest.param((0.5, 0, 1.25), 1.539387,   -9.7579, 1.256823, marks=A9)])
+def test_CONV_0005_reference_points(hkl, Q, phi, z):
+    '''The table of R-UB; tolerances are half of its last digit.'''
+    Q_sample = LatticeOriented(CELL, orientation=(O1, O2)).UB @ hkl
+
+    np.testing.assert_allclose(np.linalg.norm(Q_sample), Q, rtol=0, atol=6e-7)
+    np.testing.assert_allclose(np.degrees(np.arctan2(Q_sample[1], Q_sample[0])), phi, rtol=0, atol=6e-5)
+    np.testing.assert_allclose(Q_sample[2], z, rtol=0, atol=6e-7)
+
+
+def reflection_pairs(cell):
+    '''Pairs (o1, o2): random, perpendicular, along axes, and o1 along -x of the crystal frame.'''
+    rng = np.random.default_rng(20261214)
+    pairs = list(rng.uniform(-5, 5, size=(200, 2, 3)))
+
+    for o1, o2 in rng.uniform(-5, 5, size=(20, 2, 3)):
+        # the part of o2 perpendicular to o1
+        pairs.append((o1, o2 - o1 * Q_product(cell, o1, o2)/Q_product(cell, o1, o1)))
+
+    axes = np.vstack([np.eye(3), -np.eye(3)])
+    pairs += [(o1, o2) for o1 in axes for o2 in axes if abs(o1 @ o2) < 0.5]
+
+    # Q along the direct axis a, so +x, has (h, k, l) proportional to (a·a, a·b, a·c)
+    along_x = metric(cell)[0] / cell[0]**2
+    pairs += [(sign*along_x, o2) for sign in (1, -1) for o2 in axes]
+    return pairs
+
+
+@pytest.mark.parametrize('cell', CELLS)
+@A9
+def test_CONV_0005_two_reflections_fix_U(cell):
+    '''o1 along +x, o2 in the xy plane with y > 0, U a proper rotation.'''
+    for o1, o2 in reflection_pairs(cell):
+        mounted = LatticeOriented(cell, orientation=(o1, o2))
+        Q1, Q2 = np.sqrt(Q_product(cell, o1, o1)), np.sqrt(Q_product(cell, o2, o2))
+        x2 = Q_product(cell, o1, o2) / Q1
+
+        close(mounted.UB @ o1, [Q1, 0, 0])
+        close(mounted.UB @ o2, [x2, np.sqrt(Q2**2 - x2**2), 0], scale=Q2)
+        close(mounted.U.T @ mounted.U, np.eye(3))
+        close(np.linalg.det(mounted.U), 1)
+
+
+@A9
+def test_CONV_0005_reversed_reflections():
+    '''-o1 and -o2 turn the crystal by 180° about z, -o2 alone by 180° about x.'''
+    o1, o2 = np.array(O1), np.array(O2)
+
+    both = LatticeOriented(CELL, orientation=(-o1, -o2)).UB
+    np.testing.assert_allclose(both, np.diag([-1, -1, 1]) @ R_UB, rtol=0, atol=1e-8)
+    second = LatticeOriented(CELL, orientation=(o1, -o2)).UB
+    np.testing.assert_allclose(second, np.diag([1, -1, -1]) @ R_UB, rtol=0, atol=1e-8)
+
+
+def test_CONV_0005_default_orientation():
+    '''Without an orientation the sample frame is the crystal frame.'''
+    mounted, lattice = LatticeOriented(CELL), Lattice(CELL)
+    close(mounted.U, np.eye(3))
+    close(mounted.UA, lattice.A)
+    close(mounted.UB, lattice.B)
+
+
+def test_CONV_0005_orientation_from_U():
+    '''U turns components in the crystal frame into the sample frame, for both spaces.'''
+    c, s = np.cos(np.radians(30)), np.sin(np.radians(30))
+    U = np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    mounted, lattice = LatticeOriented(CELL, orientation=U), Lattice(CELL)
+
+    close(mounted.U, U)
+    close(mounted.UA, U @ lattice.A)
+    close(mounted.UB, U @ lattice.B)
+
+
+#########################################################################################
+# Conversions
+
+@pytest.mark.parametrize('cell', CELLS)
+@pytest.mark.parametrize('there, back', [('uvw2xyz', 'xyz2uvw'), ('hkl2xyz', 'xyz2hkl')])
+def test_round_trips(cell, there, back):
+    vectors = np.random.default_rng(1).uniform(-5, 5, size=(50, 3))
+    for lattice in (Lattice(cell), LatticeOriented(cell, orientation=(O1, O2))):
+        close(getattr(lattice, back)(getattr(lattice, there)(vectors)), vectors)
+        close(getattr(lattice, there)(getattr(lattice, back)(vectors)), vectors)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A26: xyz means the sample frame')
+def test_xyz_is_the_crystal_frame_of_a_mounted_crystal():
+    mounted, lattice = LatticeOriented(CELL, orientation=(O1, O2)), Lattice(CELL)
+    for name in ('uvw2xyz', 'xyz2uvw', 'hkl2xyz', 'xyz2hkl'):
+        close(getattr(mounted, name)(HKLS), getattr(lattice, name)(HKLS))
+
+
+ARRAY_METHODS = ['uvw2xyz', 'xyz2uvw', 'hkl2xyz', 'xyz2hkl', 'get_Q', 'get_dspacing',
+                 'is_in_scattering_plane']
+
+@pytest.mark.parametrize('name', ARRAY_METHODS)
+@pytest.mark.parametrize('shape', [(3,), (5, 3), (3, 3), (2, 4, 3)])
+def test_arrays_point_by_point(name, shape):
+    '''The last axis holds the components, any axes may come before it.'''
+    method = getattr(LatticeOriented(CELL, orientation=(O1, O2)), name)
+    points = np.random.default_rng(2).uniform(-3, 3, size=shape)
+
+    result = np.asarray(method(points))
+    by_point = np.array([method(p) for p in points.reshape(-1, 3)])
+    assert result.shape[:len(shape)-1] == shape[:-1]
+    np.testing.assert_allclose(result, by_point.reshape(result.shape), rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize('name', ARRAY_METHODS)
+@pytest.mark.parametrize('shape', [(), (2,), (4,), (3, 2), (3, 1)])
+def test_wrong_last_axis(name, shape):
+    with pytest.raises(ValueError, match='expected shape'):
+        getattr(LatticeOriented(CELL), name)(np.ones(shape))
+
+
+def test_scalar_product():
+    result = Lattice(CELL).get_scalar_product((1, 2, -1), HKLS)
+    close(result, [Q_product(CELL, (1, 2, -1), hkl) for hkl in HKLS])
+
+
+def test_make_qPath():
+    path, distance = Lattice(CELL).make_qPath([(0, 0, 0), (1, 0, 0), (1, 1, 0)], [2, 2], return_Qinc=True)
+    close(path[0], (0, 0, 0), scale=1)
+    close(path[-1], (1, 1, 0))
+    close(distance[-1], 2*np.pi*(np.sqrt(inverse_d_squared(CELL, (1, 0, 0)))
+                                 + np.sqrt(inverse_d_squared(CELL, (0, 1, 0)))))
+
+
+#########################################################################################
+# Angles
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A10: radians')
+def test_CONV_0002_scattering_angle_in_degrees():
+    lattice = Lattice(CELLS[1])
+    np.testing.assert_allclose(lattice.get_tth((1, 2, -1), wavelength=1.5), 64.986, rtol=0, atol=6e-4)
+
+    sines = [1.5/2 * np.sqrt(inverse_d_squared(CELLS[1], hkl)) for hkl in HKLS]
+    close(lattice.get_tth(HKLS, wavelength=1.5), 2*np.degrees(np.arcsin(sines)))
+    close(lattice.scattering_angle(HKLS, wavelength=1.5), 2*np.degrees(np.arcsin(sines)))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A10: radians')
+def test_CONV_0002_angle_between_planes_in_degrees():
+    v1, v2 = (1, 2, -1), HKLS[:3] + HKLS[4:]
+    cosines = [Q_product(CELL, v1, v) / np.sqrt(Q_product(CELL, v1, v1)*Q_product(CELL, v, v)) for v in v2]
+
+    close(Lattice(CELL).get_angle_between_planes(v1, v2), np.degrees(np.arccos(cosines)))
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason='N7: nan without an error')
+def test_angles_that_do_not_exist():
+    lattice = Lattice(CELL)
+    with pytest.raises(ValueError, match='reach'):
+        lattice.get_tth([(1, 0, 0), (9, 0, 0)], wavelength=1.5)
+    with pytest.raises(ValueError, match='wavelength'):
+        lattice.get_tth((1, 0, 0), wavelength=-1.5)
+    with pytest.raises(ValueError, match='zero'):
+        lattice.get_angle_between_planes((1, 0, 0), (0, 0, 0))
+
+
+#########################################################################################
+# Scattering plane
+
+@pytest.mark.parametrize('scale', [1e-3, 1, 1e3])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason='A27: z < 0 counts as in the plane')
+def test_scattering_plane(scale):
+    '''|z| relative to |Q|: the length of Q does not matter. Q = 0 is in the plane.'''
+    mounted = LatticeOriented(CELL, orientation=(O1, O2))
+    points = scale * np.array([(1, 1, 0), (-1, 2, 1), (1, -2, -1), (0, 0, 0), (1, 0, 0), (-1, 0, 0)])
+
+    assert mounted.is_in_scattering_plane(points).tolist() == [True]*4 + [False]*2
+
+
+#########################################################################################
+# Bad input
+
+BAD_CELLS = [
+    ((4, 5, 7, 60, 60, 170), 'gamma'),
+    ((4, 5, 7, 130, 120, 115), '360'),
+    ((4, 5, 7, 60, 60, 120), 'gamma'),          # a, b, c in one plane
+    ((4, 5, 7, 0, 100, 115), 'alpha'),
+    ((4, 5, 7, 85, 180, 115), 'beta'),
+    ((4, 5, 7, 85, 100, -115), 'gamma'),
+    ((0, 5, 7, 85, 100, 115), 'length a '),
+    ((4, -5, 7, 85, 100, 115), 'length b '),
+    ((4, 5, np.nan, 85, 100, 115), 'finite'),
+    ((np.inf, 5, 7, 85, 100, 115), 'finite'),
+    ((4, 5, 7, 85, np.nan, 115), 'finite'),
+    ((4, 5, 7, 85, 100, np.inf), 'finite'),
+]
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize('cell, cause', BAD_CELLS)
+@pytest.mark.xfail(strict=True, reason='A18: accepted, or refused without a ValueError')
+def test_bad_lattice_parameters(cell, cause):
+    for make in (Lattice, LatticeOriented):
+        with pytest.raises(ValueError, match=cause):
+            make(cell)
+
+
+@pytest.mark.filterwarnings('ignore::RuntimeWarning')
+@pytest.mark.parametrize('orientation, cause', [
+    (((1, 1, 0), (2, 2, 0)), 'parallel'),
+    (((1, 1, 0), (-1, -1, 0)), 'parallel'),
+    (((1, 1, 0), (1, 1, 1e-7)), 'parallel'),
+    (((0, 0, 0), (1, 1, 0)), 'zero'),
+    (((1, 1, 0), (0, 0, 0)), 'zero'),
+    (((1, 1, 0), (np.nan, 0, 1)), 'finite'),
+    (((np.inf, 1, 0), (0, 0, 1)), 'finite'),
+    (np.diag([1, 1, -1]), 'rotation'),
+])
+@pytest.mark.xfail(strict=True, reason='A18: accepted, or refused without the cause')
+def test_bad_orientation(orientation, cause):
+    with pytest.raises(ValueError, match=cause):
+        LatticeOriented(CELL, orientation=orientation)
+
+
+@pytest.mark.parametrize('orientation', [
+    2*np.eye(3), [[1, 0.1, 0], [0, 1, 0], [0, 0, 1]], (1, 2), np.ones((3, 2)), np.ones((1, 2, 3))])
+def test_orientation_that_is_no_rotation(orientation):
+    with pytest.raises(ValueError):
+        LatticeOriented(CELL, orientation=orientation)
+
+
+#########################################################################################
+# A lattice is fixed once it is made
+
+LATTICES = [lambda: Lattice(CELL), lambda: LatticeOriented(CELL, orientation=(O1, O2))]
+
+def public_values(obj):
+    '''Public attributes that are not methods, copied.'''
+    values = {name: getattr(obj, name) for name in dir(obj) if not name.startswith('_')}
+    return {name: np.array(value) for name, value in values.items() if not callable(value)}
+
+def assert_unchanged(obj, before):
+    after = public_values(obj)
+    assert after.keys() == before.keys()
+    for name, value in before.items():
+        assert np.array_equal(after[name], value), name
+
+
+@pytest.mark.parametrize('make', LATTICES)
+@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason='A19: attributes can be set')
+def test_attributes_cannot_be_set(make):
+    lattice = make()
+    before = public_values(lattice)
+    assert set(NAMES) < set(before)
+    for name, value in before.items():
+        with pytest.raises(AttributeError):
+            setattr(lattice, name, value)
+    assert_unchanged(lattice, before)
+
+
+@pytest.mark.parametrize('make', LATTICES)
+@pytest.mark.xfail(strict=True, reason='A19: what is handed out can be changed in place')
+def test_returned_values_cannot_change_the_lattice(make):
+    lattice = make()
+    before = public_values(lattice)
+    for name, value in before.items():
+        if value.ndim:
+            with pytest.raises((TypeError, ValueError)):
+                getattr(lattice, name)[0] = 99
+    assert_unchanged(lattice, before)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="A19: keeps the caller's orientation")
+def test_callers_input_cannot_change_the_lattice():
+    cell, reflections = list(CELL), [list(O1), list(O2)]
+    U = np.eye(3)
+    by_reflections = LatticeOriented(cell, orientation=reflections)
+    by_U = LatticeOriented(cell, orientation=U)
+    before = [(repr(lattice), public_values(lattice)) for lattice in (by_reflections, by_U)]
+
+    cell[0] = 99
+    reflections[0][0] = 99
+    U[0, 0] = 99
+    for lattice, (text, values) in zip((by_reflections, by_U), before):
+        assert repr(lattice) == text
+        assert_unchanged(lattice, values)
