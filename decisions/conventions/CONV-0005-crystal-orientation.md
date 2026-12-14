@@ -20,10 +20,10 @@ with B the matrix of the reciprocal basis vectors in the crystal frame.
 
 Two reciprocal-lattice vectors o₁ and o₂, not parallel, fix U:
 
-- o₁ is along +x;
-- o₂ is in the xy plane, with y > 0.
+- B o₁ turns to +x;
+- B o₂ turns into the xy plane, with y > 0.
 
-Then o₁ × o₂ is along +z.
+Their cross product is then along +z.
 
 ## Rationale
 
@@ -37,8 +37,9 @@ is found from measured diffractometer angles, in the frame of the instrument.
 
 ## Consequences
 
-- UB doesn't depend on how the crystal frame is attached to the lattice. Only
-  B and U do.
+- For the same a, b, c, UB doesn't depend on how the crystal frame is attached
+  to them. Only B and U do. Another choice of a, b, c changes UB and (h, k, l)
+  together, and Q_sample stays the same.
 - Only the directions of o₁ and o₂ matter, not their lengths. Reversing o₂
   turns the crystal by 180° about x.
 - (UB)ᵀ UB = (2π)² G⁻¹, with G the metric tensor of the direct lattice, and

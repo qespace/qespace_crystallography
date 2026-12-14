@@ -27,17 +27,18 @@ Physics texts write vectors as columns, so every change of basis reads
 x = M c. Adapted from qespace_cft:CONV-0002.
 
 Alternatives:
-- The International Tables write the direct basis as a row (a, b, c) with
-  the coordinates as a column, and the reciprocal basis as a column with
-  the Miller indices as a row (Vol. A, Chapter 1.5; Vol. B, Chapter 1.1;
-  OPEN: chapters to be checked by the maintainer).
+- The International Tables write the coordinates (x, y, z) as a column and the
+  indices (h, k, l) as a row (Vol. A, 2016, list of symbols). Here both are
+  columns.
 - A rotation can be read as turning the frame instead; the components of a
   fixed vector then change with Rᵀ.
 
 ## Consequences
 
-- The metric tensor of a basis M is Mᵀ M.
-- Two bases with mᵢ·nⱼ = k δᵢⱼ satisfy Nᵀ M = k 1. In the notation of the
-  International Tables the same relation has no transpose.
+- The metric tensor of a basis M, with its vectors in Cartesian components, is
+  Mᵀ M.
+- Two bases with mᵢ·nⱼ = k δᵢⱼ satisfy Nᵀ M = k 1.
+- A change of the cell is M′ = M P: column j of P holds the new vector j in
+  terms of the old ones. The components change with P⁻¹.
 - Turning a crystal by R turns its basis vectors: M′ = R M. The components c
   and the metric tensor stay the same.
