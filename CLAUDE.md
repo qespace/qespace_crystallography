@@ -138,9 +138,8 @@ holds for subagents and worktrees.
    `decisions/conventions/`. For this project they include at least: whether
    the reciprocal basis and Q·r carry 2π; the Cartesian frame attached to the
    direct and reciprocal basis, and UB; fractional (uvw, hkl) versus
-   Cartesian (xyz) coordinates; units (Å, Å⁻¹); space-group settings and
-   origin choices; magnetic-group notation (BNS, OG) and the sign of time
-   reversal. Don't pick one; a draft or a part marked `OPEN:` is not decided.
+   Cartesian (xyz) coordinates; units (Å, Å⁻¹); the sign of time reversal.
+   Don't pick one; a draft or a part marked `OPEN:` is not decided.
    When code, a reference code or the International Tables disagree, record
    the case as a strict `xfail` with the reason and ask.
 2. **Never invent a value silently.** No hard-coded physical constants,
