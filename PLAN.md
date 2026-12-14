@@ -4,7 +4,8 @@
 2. [x] Clean up pyproject.toml
 3. [x] Crawl over the package and finalize cleanup (`chore/trim-leftovers`,
    merged in `dfae0d7`). Open findings in `AUDIT.md`.
-4. [ ] Record the conventions the code follows as draft CONVs. **Now**, below.
+4. [x] Record the conventions as CONVs (accepted 2026-12-14). ADR-0001 and
+   ADR-0002 stay drafts until they are implemented.
 5. [ ] Fix the `AUDIT.md` findings, in this order (proposed by the advisor; each
    step gets its own *Now*, branch and OK):
    1. decisions by the maintainer: the licence and the numpy floor with

@@ -1,7 +1,7 @@
 ---
 id: CONV-0004
 title: Cartesian frame of the crystal
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 owner: qespace_crystallography
 supersedes:
 superseded_by:

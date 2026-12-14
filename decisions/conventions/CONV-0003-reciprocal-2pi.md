@@ -1,7 +1,7 @@
 ---
 id: CONV-0003
 title: 2π in the reciprocal basis
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 owner: qespace_crystallography
 supersedes:
 superseded_by:

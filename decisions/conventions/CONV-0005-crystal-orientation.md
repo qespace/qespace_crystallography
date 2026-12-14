@@ -1,7 +1,7 @@
 ---
 id: CONV-0005
 title: Orientation of a mounted crystal, U and UB
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 owner: qespace_crystallography
 supersedes:
 superseded_by:

@@ -1,7 +1,7 @@
 ---
 id: CONV-0002
 title: Units
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 owner: qespace_crystallography
 supersedes:
 superseded_by:

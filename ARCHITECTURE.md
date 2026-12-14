@@ -51,7 +51,7 @@ Lattice  ←── lattice.py
 ## Conventions and design decisions
 
 The physics conventions are CONVs in `decisions/conventions/`, the design decisions ADRs in
-`decisions/adr/`. All are drafts until the maintainer accepts them.
+`decisions/adr/`. The CONVs are accepted, the ADRs are drafts.
 
 | Record | Content |
 |---|---|
