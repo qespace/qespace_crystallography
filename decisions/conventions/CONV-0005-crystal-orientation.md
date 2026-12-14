@@ -29,8 +29,8 @@ Their cross product is then along +z.
 
 Two reflections in the scattering plane are what is known when a crystal is
 mounted, and z is then the normal of that plane (maintainer, 2026-12-14). The
-side of o₂, y > 0, is adopted from instrument:CONV-0004; without it two
-orientations would fit.
+sample frame and the rule for o₁ and o₂ follow research:CONV-0003. Without
+y > 0 two orientations would fit.
 
 Alternatives:
 - o₁ along −x, z unchanged, so that o₂ has y < 0: a practical choice when a

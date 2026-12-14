@@ -23,8 +23,11 @@ reciprocal ones (a*, b*, c*), both in this frame,
 
 ## Rationale
 
-The maintainer's choice (2026-12-14). The International Tables don't set one
-frame for general use. These sources use the same one:
+One right-handed frame for both spaces, with A and B as above, follows
+research:CONV-0003. That record leaves open how the frame is attached to the
+lattice; a along +x and c* along +z are the maintainer's choice (2026-12-14).
+The International Tables don't set one attachment for general use. These
+sources use the same one:
 - the magnetic CIF dictionary, for moments in Cartesian components
   (`_atom_site_moment.Cartn`);
 - PDB files (format 3.3, SCALEn record);
