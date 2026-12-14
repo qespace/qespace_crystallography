@@ -10,11 +10,14 @@
    step gets its own *Now*, branch and OK):
    1. decisions by the maintainer: the licence and the numpy floor with
       `qespace_instrument` (A20); whether a lattice can be changed after it is
-      made (A19); how changed units and names are released (A10, ADR-0002);
-   2. lattice and orientation: A8, A9, A10, A18, A19, A26, A27, checked against the
-      numbers and the checks N1 to N7 of `INSTR2CRYSTALLOGRAPHY.md`;
-   3. symmetry: A13, A21 to A25, then ADR-0001 with its tests (A14 to A16);
-   4. names, atoms and bonds: ADR-0002, A11, A17, A28, A29.
+      made (A19); how changed units and names are released (A35);
+   2. lattice and orientation: A8, A9, A10, A18, A19, A26, A27, A32, the light
+      import A31, and the tests of CONV-0001 to CONV-0005 (A37), checked against
+      R-UB and the needs N1 to N8 in `AUDIT.md`;
+   3. symmetry: A12, A13, A21 to A25, A34, the test of CONV-0006 (A37), then
+      ADR-0001 with its tests (A14 to A16);
+   4. names, atoms and bonds: ADR-0002, A1, A11, A17, A28, A29, A33;
+   5. documentation and clean-up: the rest.
 
 ## Now: extract the conventions as draft CONVs
 
