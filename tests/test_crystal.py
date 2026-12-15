@@ -3,6 +3,7 @@ r"""Tests lattice math
 
 """
 import logging
+import warnings
 
 import numpy as np
 from fractions import Fraction
@@ -258,6 +259,289 @@ def test_four_fold_axis_on_each_side_of_the_tolerance(factor, c):
     else:
         with pytest.raises(ValueError, match='lattice'):
             build()
+
+
+#########################################################################################
+# Exact positions (ADR-0001; AUDIT.md A14 to A16, A2, R-SN): kept as given, moved exactly,
+# a special position or atoms too close are warned about, never moved
+
+F = Fraction
+
+def build(cell, generators, atoms):
+    '''A crystal, and the messages of the warnings it gave while it was made.'''
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        crystal = Crystal(cell, MSG=MSG.from_strings(generators), atoms=atoms)
+    return crystal, [str(w.message) for w in caught]
+
+def special(messages):
+    return [m for m in messages if 'special position' in m]
+
+def close(messages):
+    return [m for m in messages if 'minimum distance' in m]
+
+def hexagonal_distance(a, d_uvw):
+    '''|d| in Å for a d_uvw in the ab plane of a hexagonal cell: G = a^2 [[1, -1/2], [-1/2, 1]].'''
+    dx, dy = d_uvw
+    return a * np.sqrt(dx**2 + dy**2 - dx * dy)
+
+P1 = ['x, y, z, +1']
+P1BAR = ['-x, -y, -z, +1']
+P3 = ['-y, x-y, z, +1']
+P4MMM = ['-y, x, z, +1', '-x, -y, -z, +1', 'x, -y, z, +1']                  # order 16, ITA No. 123
+P63MMC = ['-y, x-y, z, +1', '-x, -y, z+1/2, +1', 'y, x, -z, +1', '-x, -y, -z, +1']   # order 24, ITA No. 194
+# The operations of P6_3/mmc that keep b: {1, 2_1 along c, 2 along b, -1} and their products, order 8,
+# derived by hand. Its counts are those of AUDIT.md R-SN: Sn at (1/3, 2/3, 1/4) 2, at (0.33333, 0.66667, 1/4)
+# 4, at (0.333332, 0.666666, 1/4) 2. The magnetic group of R-SN isn't in this repository; time reversal
+# doesn't change positions, so its operations are taken without it here.
+MN3SN = ['-x, -y, z+1/2, +1', '-x, -x+y, -z, +1', '-x, -y, -z, +1']
+HEX = (5.7, 5.7, 4.5, 90, 90, 120)       # Å, degrees; approx, near Mn3Sn, not a literature value
+CUBIC = (4.0, 4.0, 4.0, 90, 90, 90)      # Å, degrees; invented
+TETRAGONAL = (4.0, 4.0, 6.0, 90, 90, 90) # Å, degrees; invented
+
+def test_groups_of_the_tests():
+    assert [MSG.from_strings(g).order for g in (P1, P1BAR, P3, P4MMM, P63MMC, MN3SN)] == [1, 2, 3, 16, 24, 8]
+
+
+def test_beside_inversion_centre():
+    '''(0.0004, 0, 0) beside the centre of P-1: 2 atoms, at 0.0004 and 0.9996 as given.'''
+    crystal, _ = build(CUBIC, P1BAR, [Atom(label='Fe', r=(0.0004, 0, 0))])
+    assert sorted(atom.r_uvw for atom in crystal.atoms_all) == [(F(4, 10000), 0, 0), (F(9996, 10000), 0, 0)]
+
+
+# group, cell, position as given, atoms; derived by hand: the orbit is the order of the group over the
+# order of the site symmetry, International Tables, Vol. A, for P-1, P3, P4/mmm and P6_3/mmc
+MULTIPLICITIES = [
+    (P1BAR, CUBIC, (F(1, 10), F(1, 5), F(3, 10)), 2),
+    (P1BAR, CUBIC, ('0.1', '0.2', '0.3'), 2),
+    (P1BAR, CUBIC, (0.1, 0.2, 0.3), 2),
+    (P1BAR, CUBIC, (F(1, 2), 0, F(1, 2)), 1),
+    (P1BAR, CUBIC, ('1/2', '0', '0.5'), 1),
+    (P1BAR, CUBIC, (0.5, 0, 0.5), 1),
+    (P1BAR, CUBIC, (1.5, -1, 2), 1),                   # a whole cell off
+    (P3, HEX, (F(1, 3), F(2, 3), F(1, 4)), 1),
+    (P3, HEX, ('1/3', '2/3', '1/4'), 1),
+    (P3, HEX, ('-2/3', '5/3', '0.25'), 1),             # (1/3, 2/3, 1/4) a whole cell off
+    (P3, HEX, (0, 0, 0.3), 1),
+    (P3, HEX, (0.1, 0.2, 0.3), 3),
+    (P3, HEX, (1/3, 2/3, 0.25), 1),                    # the floats of 1/3, 2/3
+    (P3, HEX, (1 - 2/3, 2/3, 0.25), 3),                # 0.33333333333333337: not the float of 1/3
+    (P3, HEX, ('0.3333', '0.6667', '0.25'), 3),        # rounded decimals
+    (P3, HEX, (0.3333, 0.6667, 0.25), 3),
+    (P4MMM, TETRAGONAL, (0, 0, 0), 1),                 # 1a
+    (P4MMM, TETRAGONAL, (0.5, 0.5, 0.5), 1),           # 1d
+    (P4MMM, TETRAGONAL, ('0', '1/2', '0'), 2),         # 2f
+    (P4MMM, TETRAGONAL, (0, 0.5, 0.3), 4),             # 4i
+    (P4MMM, TETRAGONAL, (0.2, 0, 0), 4),               # 4l
+    (P4MMM, TETRAGONAL, (0.2, 0.2, 0), 4),             # 4j
+    (P4MMM, TETRAGONAL, (F(1, 5), F(1, 2), 0), 4),     # 4n
+    (P4MMM, TETRAGONAL, (0.2, 0.2001, 0), 8),          # beside 4j, on the mirror z = 0: 8r
+    (P4MMM, TETRAGONAL, (0.1, 0.2, 0.3), 16),          # 16u
+    (P4MMM, TETRAGONAL, (0.5, 0.4999, 0.5), 4),        # beside 1d, on the mirrors x = 1/2, z = 1/2
+    (P63MMC, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2),     # 2c
+    (P63MMC, HEX, (0.33333, 0.66667, 0.25), 6),        # 6h: x + y = 1 exactly, on the mirror -y, -x, z
+    (MN3SN, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2),
+    (MN3SN, HEX, (0.33333, 0.66667, 0.25), 4),
+    (MN3SN, HEX, (0.333332, 0.666666, 0.25), 2),
+]
+
+@pytest.mark.parametrize('generators, cell, r, atoms', MULTIPLICITIES)
+def test_multiplicities(generators, cell, r, atoms):
+    '''Number of atoms from fractions, text, floats and rounded decimals; orbit x site symmetry = order.'''
+    crystal, _ = build(cell, generators, [Atom(label='X', r=r)])
+    assert len(crystal.atoms_all) == atoms
+    for atom in crystal.atoms_all:
+        assert len(crystal.MSG.get_point_symmetry(atom.r_uvw)) * atoms == crystal.MSG.order
+
+
+def test_atoms_of_a_crystal_are_exact():
+    '''(1/3, 2/3, 1/4) in P6_3/mmc: the two atoms of 2c, exactly.'''
+    crystal, _ = build(HEX, P63MMC, [Atom(label='Sn', r=(F(1, 3), F(2, 3), F(1, 4)))])
+    assert sorted(atom.r_uvw for atom in crystal.atoms_all) == [(F(1, 3), F(2, 3), F(1, 4)), (F(2, 3), F(1, 3), F(3, 4))]
+
+
+@pytest.mark.parametrize('oxygen', [False, True])
+def test_published_coordinates_read_back(oxygen):
+    '''GdMn2O5, Table 2 of Perez-Mato et al. (2015): each atom given reads back as printed; the counts
+    of the symmetry step stand, 24 magnetic atoms, 64 with the 40 O.'''
+    crystal = gdmn2o5(ARBITRARY_CELLS[0], oxygen=oxygen)
+    given = [r_uvw for _, r_uvw, _, _ in GDMN2O5_ATOMS] + (GDMN2O5_OXYGEN if oxygen else [])
+    assert [atom.r_uvw for atom in crystal.atoms_unique] == [tuple(F(repr(x)) for x in r) for r in given]
+    assert len(crystal.atoms_magnetic) == 24
+    assert len(crystal.atoms_all) == (64 if oxygen else 24)
+
+
+#########################################################################################
+# Mn3Sn, AUDIT.md R-SN: rounded coordinates near a special position
+
+SN_EXACT = (F(1, 3), F(2, 3), F(1, 4))
+SN_PRINTED = (0.33333, 0.66667, 0.25)
+
+@pytest.mark.parametrize('generators', [MN3SN, P63MMC])
+def test_r_sn_exact_no_warning(generators):
+    crystal, messages = build(HEX, generators, [Atom(label='Sn', r=SN_EXACT)])
+    assert len(crystal.atoms_all) == 2
+    assert messages == []
+
+@pytest.mark.parametrize('generators, atoms', [(MN3SN, 4), (P63MMC, 6)])
+def test_r_sn_printed_count(generators, atoms):
+    crystal, _ = build(HEX, generators, [Atom(label='Sn', r=SN_PRINTED)])
+    assert len(crystal.atoms_all) == atoms
+
+def test_r_sn_printed_warns_p63mmc():
+    '''In P6_3/mmc the special position is the point 2c, (1/3, 2/3, 1/4): at |d| = a sqrt(dx^2 + dy^2 - dx dy),
+    d = (0.33333 - 1/3, 0.66667 - 2/3), 3.3e-5 Å for a = 5.7 Å.'''
+    _, messages = build(HEX, P63MMC, [Atom(label='Sn', r=SN_PRINTED)])
+    distance = hexagonal_distance(HEX[0], (0.33333 - 1/3, 0.66667 - 2/3))
+    assert len(special(messages)) == 1
+    message = special(messages)[0]
+    assert 'Sn' in message and '(1/3, 2/3, 1/4)' in message and f'{distance:.3g} Å' in message
+    assert len(close(messages)) == 1
+
+def test_r_sn_printed_warns_mn3sn():
+    '''In the group MN3SN the special position near Sn is the line (2y, y, 1/4), x = 2y - 1, kept by
+    x, x-y, z; (1/3, 2/3, 1/4) is a point of it with no more symmetry. With e = 2 * 0.66667 - 1 - 0.33333
+    = 1e-5, the point (2y - 1, y) nearest to (0.33333, 0.66667) in the metric is y = 0.66667 - e/2, at a e/2
+    = 2.85e-5 Å. The atom and its image under x, x-y, z, (0.33333, 0.66666, 1/4), are a e = 5.7e-5 Å apart.'''
+    _, messages = build(HEX, MN3SN, [Atom(label='Sn', r=SN_PRINTED)])
+    a, e = HEX[0], 1e-5
+    assert len(special(messages)) == 1
+    message = special(messages)[0]
+    assert 'Sn' in message and '(2y, y, 1/4)' in message and f'{a * e / 2:.3g} Å' in message
+    assert len(close(messages)) == 1
+    assert f'{a * e:.3g} Å' in close(messages)[0]
+
+def test_r_sn_on_the_line_no_warning():
+    '''(0.333332, 0.666666, 1/4) lies on the line (2y, y, 1/4) of MN3SN exactly: 2 atoms, no warning.'''
+    crystal, messages = build(HEX, MN3SN, [Atom(label='Sn', r=(0.333332, 0.666666, 0.25))])
+    assert len(crystal.atoms_all) == 2
+    assert messages == []
+    assert crystal.atoms_unique[0].r_uvw == (F(333332, 10**6), F(666666, 10**6), F(1, 4))
+
+
+#########################################################################################
+# A site close to a special position on purpose stays where it is
+
+def test_site_near_special_position_stays_and_warns():
+    '''x = 0.000125 beside the centre of P-1 in a cell of 4 Å: 5e-4 Å from (0, 0, 0), within 1e-3 Å.'''
+    crystal, messages = build(CUBIC, P1BAR, [Atom(label='Fe', r=(0.000125, 0, 0))])
+    assert len(crystal.atoms_all) == 2
+    assert crystal.atoms_unique[0].r_uvw == (F(125, 10**6), 0, 0)
+    assert len(special(messages)) == 1
+    assert 'Fe' in special(messages)[0] and '(0, 0, 0)' in special(messages)[0] and '0.0005 Å' in special(messages)[0]
+
+def test_special_position_distance_from_config():
+    atom = lambda: [Atom(label='Fe', r=(0.000125, 0, 0))]
+    assert config.Tolerances().special_position == 1e-3
+    with config.override_tolerances(special_position=4e-4):
+        _, messages = build(CUBIC, P1BAR, atom())
+    assert special(messages) == []
+    _, messages = build(CUBIC, P1BAR, atom())
+    assert len(special(messages)) == 1
+
+def test_site_beyond_the_distance_no_special_warning():
+    '''x = 0.0004 in a cell of 4 Å: 1.6e-3 Å from the centre, beyond 1e-3 Å; the pair is 3.2e-3 Å apart.'''
+    crystal, messages = build(CUBIC, P1BAR, [Atom(label='Fe', r=(0.0004, 0, 0))])
+    assert len(crystal.atoms_all) == 2
+    assert special(messages) == []
+    assert len(close(messages)) == 1 and '0.0032 Å' in close(messages)[0]
+
+def test_near_a_line_names_the_line():
+    '''(0.2, 0.2001, 0) in P4/mmm: 4e-4 * sin(45 deg) = 2.8e-4 Å from the line (x, x, 0), at (0.20005, 0.20005, 0).'''
+    _, messages = build(TETRAGONAL, P4MMM, [Atom(label='Fe', r=(0.2, 0.2001, 0))])
+    assert len(special(messages)) == 1
+    message = special(messages)[0]
+    assert '(x, x, 0)' in message and f'{4.0 * 1e-4 / np.sqrt(2):.3g} Å' in message
+
+
+#########################################################################################
+# Atoms closer than a minimum distance, with periodic images
+
+TRICLINIC = (4.0, 5.0, 6.0, 80, 95, 110)    # Å, degrees; invented
+
+def triclinic_distance(d_uvw):
+    '''|d| in Å from the metric G_ij = a_i a_j cos(angle_ij) of TRICLINIC, by hand.'''
+    a, b, c, alpha, beta, gamma = TRICLINIC
+    cos = lambda x: np.cos(np.radians(x))
+    G = np.array([[a*a, a*b*cos(gamma), a*c*cos(beta)],
+                  [a*b*cos(gamma), b*b, b*c*cos(alpha)],
+                  [a*c*cos(beta), b*c*cos(alpha), c*c]])
+    d = np.array(d_uvw, dtype=float)
+    return np.sqrt(d @ G @ d)
+
+def test_close_atoms_across_the_cell_warn_once():
+    '''(0.99, 0.495, 0.5) and (0.01, 0.505, 0.5) in P1: (0.02, 0.01, 0) apart across the cell, 0.0785 Å.'''
+    atoms = [Atom(label='A', r=(0.99, 0.495, 0.5)), Atom(label='B', r=(0.01, 0.505, 0.5))]
+    _, messages = build(TRICLINIC, P1, atoms)
+    distance = triclinic_distance((0.02, 0.01, 0))
+    assert len(close(messages)) == 1
+    message = close(messages)[0]
+    assert 'A' in message and 'B' in message and f'{distance:.3g} Å' in message
+    assert special(messages) == []
+
+def test_minimum_distance_from_config():
+    atoms = lambda: [Atom(label='A', r=(0.99, 0.495, 0.5)), Atom(label='B', r=(0.01, 0.505, 0.5))]
+    assert config.Tolerances().min_distance == 0.5
+    with config.override_tolerances(min_distance=0.07):
+        _, messages = build(TRICLINIC, P1, atoms())
+    assert close(messages) == []
+    with config.override_tolerances(min_distance=0.08):
+        _, messages = build(TRICLINIC, P1, atoms())
+    assert len(close(messages)) == 1
+
+@pytest.mark.parametrize('r, atoms, warns', [
+    ((1/3, 2/3, 0), 1, False),                 # the floats of 1/3, 2/3: on the 3-fold axis
+    ((1 - 2/3, 2/3, 0), 3, True),              # 0.33333333333333337, 6e-17 off
+    ((0.33333, 0.66667, 0), 3, True),          # printed
+])
+def test_floats_of_small_fractions(r, atoms, warns):
+    '''A float that is the float of p/q, q <= 48, is p/q; other floats are their shortest decimal.'''
+    crystal, messages = build(HEX, P3, [Atom(label='Sn', r=r)])
+    assert len(crystal.atoms_all) == atoms
+    assert (len(special(messages)), len(close(messages))) == ((1, 1) if warns else (0, 0))
+
+
+SHEARED = (3.0, 3.0, 20.0, 90, 90, 8)      # Å, degrees; invented: gamma = 8 degrees
+
+def test_close_atoms_through_a_far_image():
+    '''(0, 0, 0) and (0.5, 0.45, 0) in P1 at gamma = 8 degrees: the nearest pair runs through an image
+    beyond the nearest cell, 0.249 Å; brute force over the images -6..6 with the metric by hand.'''
+    a, b, _, _, _, gamma = SHEARED
+    cos = np.cos(np.radians(gamma))
+    distance = min(np.sqrt((a * u)**2 + (b * v)**2 + 2 * a * b * cos * u * v)
+                   for u in np.arange(-6, 7) + 0.5 for v in np.arange(-6, 7) + 0.45)
+    assert round(distance, 3) == 0.249
+    _, messages = build(SHEARED, P1, [Atom(label='A', r=(0, 0, 0)), Atom(label='B', r=(0.5, 0.45, 0))])
+    assert len(close(messages)) == 1
+    assert f'{distance:.3g} Å' in close(messages)[0]
+
+def test_atoms_far_apart_no_warning():
+    _, messages = build(TRICLINIC, P1BAR, [Atom(label='A', r=(0.1, 0.2, 0.3)), Atom(label='B', r=(0.6, 0.2, 0.3))])
+    assert messages == []
+
+
+#########################################################################################
+# Every precision from config, read at call time (AUDIT.md A45)
+
+def test_atom_lookup_within_the_geometric_tolerance():
+    crystal = Crystal(TETRAGONAL, MSG=MSG.from_strings(P1), atoms=[Atom(label='Fe', r=(0, 0.5, 0.25), m=(0, 0, 1), s=1)])
+    assert crystal.get_magatom_id((1 - 1e-9, 0.5, 0.25)) == 0           # a whole cell off
+    with pytest.raises(LookupError):
+        crystal.get_magatom_id((1e-4, 0.5, 0.25))
+    with config.override_tolerances(geometric=1e-3):
+        assert crystal.get_magatom_id((1e-4, 0.5, 0.25)) == 0
+    assert crystal.get_magatom_id((F(1), F(1, 2), F(1, 4))) == 0
+
+def test_moment_check_within_the_geometric_tolerance(caplog):
+    '''On the mirror z = 0 only (0, 0, m) is allowed; (1e-4, 0, 1) is off by 1e-4 relative to |m|.'''
+    def warned():
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger='Symmetry'):
+            Crystal(TETRAGONAL, MSG=MSG.from_strings(['x, y, -z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0), m=(1e-4, 0, 1), s=1)])
+        return any('does not respect symmetry' in record.getMessage() for record in caplog.records)
+    assert warned()
+    with config.override_tolerances(geometric=1e-3):
+        assert not warned()
 
 
 #########################################################################################

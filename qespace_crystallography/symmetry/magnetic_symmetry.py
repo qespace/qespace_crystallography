@@ -98,21 +98,27 @@ class mSymOp(SeitzOperation):
 
 
     
-    def transform_position(self, position: np.ndarray[Any], to_UC: bool=False) -> np.ndarray[Any]:
-        '''Transform the `position` in crystal coordinates according to `mSymOp`.
-        
+    def transform_position(self, position, to_UC: bool=False):
+        '''The image W r + w of a position r in fractional (uvw) coordinates (CONV-0006).
+
         Parameters
         ----------
-        position: (3,) float
-            Represents a position in 3D space
-        to_UC: (optional) bool
-            Whether to keep the position within the unit cell.
-        '''
-        r_new = self.matrix @ position + self.translation
-        if to_UC:
-            r_new = r_new % 1
+        position: (3,) array_like
+            r in fractional coordinates. Given as integers or `Fraction`s (all three), it is
+            moved exactly (ADR-0001); given with a float, in floats.
+        to_UC: bool, optional
+            If True, reduce the image to [0, 1) in each coordinate, modulo a whole cell.
 
-        return r_new
+        Returns
+        -------
+        image: tuple of 3 Fraction, or (3,) float
+            A tuple of `Fraction`s for an exact position, else a float array.
+        '''
+        r, exact = _as_position(position)
+        image = _image(self, r, exact)
+        if to_UC:
+            image = _reduced(image, exact)
+        return image
     
     def transform_polar_vec(self, vector: np.ndarray) -> np.ndarray[float]:
         '''Transform the `vector` of polar character (electric dipole) according to `mSymOp`.
