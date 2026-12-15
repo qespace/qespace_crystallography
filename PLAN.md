@@ -47,11 +47,20 @@ integers of its cell beside the positions; ADR-0002 for the names `d_uvw`,
   neighbour at 0 Å (2 entries above); distances are float32; the docstring
   names the fields `i`, `j`, the array has `id1`, `id2`.
 
+### Decided
+
+- **Q1, the result** (maintainer, 2026-12-15, in a side chat): a plain `dict` of
+  numpy arrays, no structured array (slow to compute with) and no new class (one
+  more thing to read about). Keys `distance` (N,) in Å, `d_xyz` (N, 3) in Å in
+  the crystal frame, `d_uvw` (N, 3) floats, `i` and `j` (N,) integer indices into
+  `atoms_all`, `n_uvw` (N, 3) integers; all in the same order, sorted by
+  distance, with d_uvw = r_j + n_uvw − r_i. Each array is read-only; keys, units
+  and shapes are documented in the docstring.
+
 ### Open questions
 
 | # | Question | The advisor recommends |
 |---|---|---|
-| OPEN: Q1 | The result stays a structured array, sorted by distance. Its fields: `distance` (Å), `d_xyz` (Å, crystal frame), `d_uvw` (floats), `i`, `j` (indices into `atoms_all`) and `n_uvw` (integers), with d_uvw = r_j + n_uvw − r_i. | yes; only `dd` and `id1`, `id2` change name. |
 | OPEN: Q2 | An atom is never its own neighbour in the same cell: only distances above 0 are listed, whatever `dmin` is. | yes; zero means the same atom, never a bond. |
 
 ### Commits
@@ -60,13 +69,14 @@ Each one green on its own; known errors first as strict `xfail` with their ID.
 
 1. `test: cover the bond list`: a direct count over enough cells in triclinic
    and cubic cells; d_uvw = r_j + n_uvw − r_i; d_xyz = A d_uvw; distances in
-   float64; no zero distance; as `xfail` where the code fails.
+   float64; no zero distance; the keys, shapes and read-only arrays of Q1; as
+   `xfail` where the code fails.
 2. `fix!: list every bond with its exact cell`: A28, A29, and the findings
    above. The range of cells comes from the metric, as in the check of close
    atoms; if both need it, one private helper serves both.
 
-Commit 2 carries a `BREAKING CHANGE:` footer: the field names, `d_uvw` as
-floats, no self-pairs, and how many bonds the oblique case gains.
+Commit 2 carries a `BREAKING CHANGE:` footer: a dict instead of a structured
+array, `d_uvw` as floats, no self-pairs, and how many bonds the oblique case gains.
 
 ### Files
 
