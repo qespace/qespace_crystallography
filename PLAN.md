@@ -25,8 +25,8 @@
 **Goal.** A position keeps the value it is given, moves exactly under symmetry, and
 is never changed without a message. Afterwards ADR-0001 can be accepted.
 
-**Who.** An implementer (CLAUDE.md 11.2), in its own worktree. Not started before
-Q1 below is answered and this plan is committed on `main`.
+**Who.** An implementer (CLAUDE.md 11.2), in its own worktree. It starts on the
+maintainer's word, once this plan is committed on `main`.
 
 **Branch:** `feat/exact-positions`.
 
@@ -52,10 +52,10 @@ These settle the `OPEN:` item of ADR-0001.
 - **Precision only in `config`** (see "Standing decisions"): every precision and limit
   this step touches moves there, `AUDIT.md` A45.
 
-OPEN: Q1. The default of the minimum distance between atoms. The advisor recommends
-0.5 Å: shorter than any bond between atoms in a solid (the shortest, O–H, is about
-0.96 Å), and longer than the distance of a misread special position, such as 0.33333
-for 1/3 in Mn₃Sn (6·10⁻⁵ Å between the atoms it makes, 3·10⁻⁵ Å from (1/3, 2/3, ¼)).
+- **Minimum distance between atoms:** default 0.5 Å (maintainer, 2026-12-15):
+  shorter than any bond between atoms in a solid (the shortest, O–H, is about
+  0.96 Å), and far longer than the pairs a misread special position makes, such as
+  0.33333 for 1/3 in Mn₃Sn (6·10⁻⁵ Å apart, 3·10⁻⁵ Å from (1/3, 2/3, ¼)).
 
 ### Commits
 
