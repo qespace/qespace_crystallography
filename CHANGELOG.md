@@ -11,6 +11,31 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Breaking
 
+- **Operations are read as written** (A23). `1/2+x` was read as `x`, and
+  `x+1/2+1/2` as `x+1/2`, without a message. Terms now come in any order and are
+  summed; anything else is refused with a `ValueError` that names the string.
+  Translations are fractions: `x+0.5` is refused.
+- **Renamed:** `MSG.from_xyz_strings` and `SG.from_xyz_strings` are
+  `from_strings` (ADR-0002); `mSymOp.multiplicity` is `order`, with right values
+  now (A40): 2 for a 2-fold axis and a mirror, 4 for a 4-fold axis, 6 for −3.
+- **Removed:** `mSymOp.str` (use `to_string()`) and `mSymOp.symbol_HM`, which
+  marked every operation as time-reversing (A12).
+- **The symmetry of a site is right on cell boundaries** (A39).
+  `get_point_symmetry` and `get_orbit` compare positions modulo a whole cell:
+  (½, 0, 0) in P-1 had only the identity, (1/3, 2/3, z) on a 3-fold axis too.
+  Positions may be given as fractions.
+- **A symmetry that doesn't fit the lattice is refused** (A22): `Crystal` raises
+  a `ValueError` unless every operation keeps the metric within
+  `tolerances.geometric`, entry by entry. A 4-fold axis in a cell of 4 × 5 × 6 Å
+  was accepted, and moments changed length.
+- **Refused operations** (A21, A42): a translation by a whole cell with time
+  reversal, such as `x+1, y, z, -1`, which would have become time reversal
+  itself; a W with determinant other than ±1; a translation given as a float.
+  Operations are fixed once made: `matrix` and `translation` are read-only.
+- **The order of the operations of a group** follows the order of the
+  generators, the same in every run (A41); it followed a random hash before.
+- `cSymOp` reduces a translation to one cell, like `mSymOp`: `x+3/2` equals
+  `x+1/2` (A43).
 - **A lattice is fixed once it is made** (ADR-0003, A19). The setters `a`, `b`,
   `c`, `alpha`, `beta`, `gamma`, `updateOrientation` and `constructU` are gone.
   `replace` gives a changed copy, `lattice.replace(a=4.02)`; for a mounted
@@ -42,6 +67,13 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Added
 
+- Any denominator in a translation, such as 1/8, 1/9 and 1/12, and integer
+  entries of W beyond ±1, such as a mirror in the cell (a, a+b, c) (A25, A34).
+  Groups must be finite: generators that make an infinite group, or more than
+  1024 operations, are refused before any table is made.
+- Tests of CONV-0006, and of the magnetic groups of GdMn₂O₅ and NiO from
+  Perez-Mato et al., Annu. Rev. Mater. Res. 45, 217 (2015), with the atoms of
+  GdMn₂O₅.
 - `abc2xyz` turns components along unit vectors parallel to a, b, c, the form of
   published magnetic moments, into Cartesian components of the crystal frame.
 - Tests of the lattice and of CONV-0001 to CONV-0005, in triclinic cells, against
@@ -49,6 +81,9 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Fixed
 
+- Products and inverses of operations are exact; building a group is about three
+  times faster (NiO: 0.6 s instead of 2.1 s).
+- The `MSG` docstring no longer says that anti-translations don't work (A13).
 - The package can be built and installed: the build pointed at the `spinwaves`
   module.
 - The docstrings of `Lattice` and `LatticeOriented` state the frame the code uses
