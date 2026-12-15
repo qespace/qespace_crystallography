@@ -81,6 +81,12 @@ class Group(Generic[T]):
         generators = set(generators) - {identity}
         self._generators = tuple(generators)
 
+        # A group must be finite and not too large: check before any table is made
+        check_finite = getattr(type(identity), 'check_finite', None)
+        if check_finite is not None:
+            check_finite(self._generators)
+        self.check_order(self._generators, identity)
+
         # Generate few attributes of the group that can be done in single loop
         # and thus enhances the speed and clarity.
         (operations, mult_table, adjacency, index_of) = self.build_group_cayley(generators=self._generators, identity=identity)
@@ -199,6 +205,40 @@ class Group(Generic[T]):
                         logger.warning(msg)
 
         return objs_unique
+
+    @staticmethod
+    def check_order(generators: tuple[T], identity: T) -> int:
+        '''Count the operations the `generators` give, and stop above `MAX_GROUP_ORDER`.
+
+        Multiplies each operation found by each generator until nothing new comes; no table is
+        made, so a large or infinite group is refused quickly.
+
+        Returns
+        -------
+        int
+            The order of the group.
+
+        Raises
+        ------
+        ValueError
+            If the generators give more than `MAX_GROUP_ORDER` operations.
+        '''
+        found = {identity}
+        frontier = [identity]
+        while frontier:
+            new = []
+            for x in frontier:
+                for g in generators:
+                    y = x * g
+                    if y not in found:
+                        found.add(y)
+                        new.append(y)
+                        if len(found) > MAX_GROUP_ORDER:
+                            raise ValueError(f'The generators {list(generators)} give more than {MAX_GROUP_ORDER} '
+                                             'operations. A translation with a large denominator, such as '
+                                             '0.3333 = 3333/10000, gives as many operations as its denominator.')
+            frontier = new
+        return len(found)
 
     @staticmethod
     def build_group_cayley(generators: tuple[T], identity: T) -> tuple:

@@ -179,7 +179,6 @@ class SeitzOperation(SymOp):
             if not isinstance(x, numbers.Rational):
                 raise TypeError(f'w must be exact, int or Fraction, got {x!r} in {list(translation)!r}')
             w.append(Fraction(int(x)) if isinstance(x, numbers.Integral) else Fraction(x.numerator, x.denominator))
-        self._check_limits(W, w)
 
         if time_reversal not in (1, -1):
             raise ValueError(f'The time reversal must be +1 or -1, got {time_reversal!r}')
@@ -192,14 +191,6 @@ class SeitzOperation(SymOp):
                              'Bring the group to a cell that keeps the moments first (CONV-0006).')
         self._set(W, tuple(x % 1 for x in w), theta)
 
-    @staticmethod
-    def _check_limits(W, w):
-        '''Entries of W in -1, 0, 1 and denominators up to 6: these keep groups finite for now.'''
-        if not set(x for row in W for x in row).issubset({-1, 0, 1}):
-            raise ValueError(f'W has entries larger than 1 in magnitude: {[list(row) for row in W]}')
-        if any(x.denominator > 6 for x in w):
-            raise ValueError(f'w has a denominator above 6: {[str(x) for x in w]}')
-
     def _set(self, W: tuple, w: tuple, theta: int):
         self._W, self._w, self._theta = W, w, theta
         self._hash = hash((W, w, theta))
@@ -208,9 +199,7 @@ class SeitzOperation(SymOp):
     def _from_parts(cls, W: tuple, w: tuple, theta: int):
         '''An operation from parts that are valid already, w not yet reduced.'''
         g = object.__new__(cls)
-        w = tuple(x % 1 for x in w)
-        cls._check_limits(W, w)
-        g._set(W, w, theta)
+        g._set(W, tuple(x % 1 for x in w), theta)
         return g
 
     @classmethod
@@ -278,6 +267,43 @@ class SeitzOperation(SymOp):
         W = _inverse(self._W, _det(self._W))
         w = tuple(-(W[i][0] * self._w[0] + W[i][1] * self._w[1] + W[i][2] * self._w[2]) for i in range(3))
         return self._from_parts(W, w, self._theta)
+
+    @staticmethod
+    def check_finite(generators) -> None:
+        '''Refuse generators whose matrices W can't belong to a finite group.
+
+        The W of a crystallographic group form a finite group of integer matrices: at most
+        48 of them, each of order 1, 2, 3, 4 or 6. Checked on W alone, before any table of
+        the group is made; translations are bounded by the order of the group (`Group`).
+
+        Raises
+        ------
+        ValueError
+            Naming the generator or the number of W found.
+        '''
+        I = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+        product = lambda A, B: tuple(tuple(sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)) for i in range(3))
+        for g in generators:
+            power, order = g._W, 1
+            while power != I and order <= 6:
+                power, order = product(power, g._W), order + 1
+            if order not in (1, 2, 3, 4, 6):
+                raise ValueError(f'{g.to_string()!r}: W has no finite order of 1, 2, 3, 4 or 6, '
+                                 'so it generates an infinite group')
+        found = {I}
+        frontier = [I]
+        while frontier:
+            new = []
+            for A in frontier:
+                for g in generators:
+                    B = product(A, g._W)
+                    if B not in found:
+                        found.add(B)
+                        new.append(B)
+            if len(found) > 48:
+                raise ValueError(f'The matrices W of {[g.to_string() for g in generators]} make more than 48 '
+                                 'different W, so they generate an infinite group')
+            frontier = new
 
     def __eq__(self, other) -> bool:
         if type(other) is not type(self):

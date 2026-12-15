@@ -24,7 +24,7 @@ class mSymOp(SeitzOperation):
     text form, `mSymOp.from_string("-y+1/2, x, z+3/4, -1")`: the images of x, y, z in
     fractional coordinates, then the time reversal, +1 without and -1 with it, as in the
     magnetic CIF (`_space_group_symop_magn_operation.xyz`). Terms come in any order and are
-    summed; translations are fractions. An operation is fixed once made.
+    summed; translations are fractions, with any denominator. An operation is fixed once made.
 
     Attributes
     ----------

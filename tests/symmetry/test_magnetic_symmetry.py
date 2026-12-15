@@ -252,15 +252,13 @@ READ = [
     ('x+3/2, y, z, +1', I3, (F(1, 2), 0, 0), 1),
     ('x+1, y, z, +1', I3, (0, 0, 0), 1),
     ('x+1/2+1/2, y, z, +1', I3, (0, 0, 0), 1),
-    pytest.param('x+1/12, y, z, +1', I3, (F(1, 12), 0, 0), 1, marks=known('A25', 'denominators above 6')),
-    pytest.param('x, y+5/8, z, -1', I3, (0, F(5, 8), 0), -1, marks=known('A25', 'denominators above 6')),
+    ('x+1/12, y, z, +1', I3, (F(1, 12), 0, 0), 1),
+    ('x, y+5/8, z, -1', I3, (0, F(5, 8), 0), -1),
     (' x + 1/2 ,y,  z ,+1 ', I3, (F(1, 2), 0, 0), 1),
     ('-y, x-y, z+1/3, +1', [[0, -1, 0], [1, -1, 0], [0, 0, 1]], (0, 0, F(1, 3)), 1),
     ('z+1/4, -y+3/4, x, -1', [[0, 0, 1], [0, -1, 0], [1, 0, 0]], (F(1, 4), F(3, 4), 0), -1),
-    pytest.param('-x-2y, y, z, +1', [[-1, -2, 0], [0, 1, 0], [0, 0, 1]], (0, 0, 0), 1,
-                 marks=known('A34', 'entries above 1 are refused')),
-    pytest.param('-x-y-y, y, z, +1', [[-1, -2, 0], [0, 1, 0], [0, 0, 1]], (0, 0, 0), 1,
-                 marks=known('A34', 'entries above 1 are refused')),
+    ('-x-2y, y, z, +1', [[-1, -2, 0], [0, 1, 0], [0, 0, 1]], (0, 0, 0), 1),
+    ('-x-y-y, y, z, +1', [[-1, -2, 0], [0, 1, 0], [0, 0, 1]], (0, 0, 0), 1),
 ]
 
 @pytest.mark.parametrize('text, W, w, theta', READ)
@@ -275,7 +273,7 @@ def test_read_operation(text, W, w, theta):
 @pytest.mark.parametrize('text, canonical', [
     ('1/2-x, y, z, +1', '-x+1/2, y, z, +1'),
     ('x-1/2, y, z, +1', 'x+1/2, y, z, +1'),
-    pytest.param('x+1/12, y, z, +1', 'x+1/12, y, z, +1', marks=known('A25', 'denominators above 6')),
+    ('x+1/12, y, z, +1', 'x+1/12, y, z, +1'),
     ('-y+x, -y, -z, -1', 'x-y, -y, -z, -1'),
 ])
 def test_text_operation_text(text, canonical):
@@ -442,7 +440,6 @@ def unimodular_matrices(count, largest=4, seed=0):
             found.append(W)
     return found
 
-@known('A34', 'entries above 1 are refused')
 def test_inverse_is_exact_for_large_entries():
     rng = np.random.default_rng(1)
     identity = mSymOp.identity()
@@ -458,9 +455,9 @@ def test_inverse_is_exact_for_large_entries():
     ('-y, x-y, z+1/3, +1', 3),                                              # 3_1
     ('-y, x, z+1/4, +1', 4),                                                # 4_1
     ('x-y, x, z+1/6, +1', 6),                                               # 6_1
-    pytest.param('-y, x, z+1/8, +1', 8, marks=known('A25', 'denominators above 6')),     # 4_1 of a cell doubled along c
-    pytest.param('-y, x-y, z+1/9, +1', 9, marks=known('A25', 'denominators above 6')),   # 3_1 of a cell tripled along c
-    pytest.param('x-y, x, z+1/12, +1', 12, marks=known('A25', 'denominators above 6')),  # 6_1 of a cell doubled along c
+    ('-y, x, z+1/8, +1', 8),     # 4_1 of a cell doubled along c
+    ('-y, x-y, z+1/9, +1', 9),   # 3_1 of a cell tripled along c
+    ('x-y, x, z+1/12, +1', 12),  # 6_1 of a cell doubled along c
 ])
 def test_screw_axis_groups_close(text, order):
     '''A screw axis n with translation t: g^n is the translation n t, of order the denominator of n t.'''
@@ -471,7 +468,6 @@ def test_screw_axis_groups_close(text, order):
         for b in G:
             assert a * b in operations
 
-@known('A34', 'entries above 1 are refused')
 def test_mirror_with_entry_minus_two():
     '''The mirror normal to a, in the cell (a, a+b, c) of an orthorhombic lattice: a -> -a, a+b -> -a+b = (a+b) - 2a.'''
     g = make([[-1, -2, 0], [0, 1, 0], [0, 0, 1]])
@@ -527,7 +523,7 @@ def test_order_of_operation(text, order):
         power = power * g
     assert power == mSymOp.identity()
 
-@known('A40', 'entries above 1 are refused')
+@known('A40', 'the order is wrong for most operations')
 def test_order_in_a_sheared_cell():
     assert make([[-1, -2, 0], [0, 1, 0], [0, 0, 1]]).multiplicity == 2
 

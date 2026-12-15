@@ -149,8 +149,7 @@ FITS = [
     ((3, 3, 5, 90, 90, 120), ['x-y, x, z, +1', '-x, -y, -z, +1']),             # hexagonal, 6/m
     ((5, 5, 5, 70, 70, 70), ['z, x, y, +1', '-x, -y, -z, +1']),                # rhombohedral, -3
     ((4, 5, 6, 90, 100, 90), ['-x, y, -z, +1', '-x, -y, -z, +1']),             # monoclinic, 2/m along b
-    pytest.param(cell_a_apb_c(4, 5, 6), ['-x-2y, y, z, +1'],                    # the mirror normal to a
-                 marks=known('A34', 'entries above 1 are refused')),
+    (cell_a_apb_c(4, 5, 6), ['-x-2y, y, z, +1']),                                # the mirror normal to a
 ]
 
 @pytest.mark.parametrize('cell, generators', FITS)

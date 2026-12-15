@@ -96,6 +96,11 @@ the two reflections of an orientation or the distance from the scattering plane;
 ## Group theory layer (`symmetry/group.py`)
 
 `Group[T]` is generic and works with any `SymOp` subclass.
+Before any table is made, the generators are checked: for operations {W|w} the W must form a finite
+group (at most 48, each of order 1, 2, 3, 4 or 6; `SeitzOperation.check_finite`), and the group may have
+at most `MAX_GROUP_ORDER` (1024) operations (`Group.check_order`), so an infinite or very large group is
+refused within milliseconds. W may have any integer entries and w any denominator (ADR-0001).
+
 Construction uses **Cayley-graph BFS**: generates all elements, full multiplication table,
 and labeled adjacency graph in one pass. Key data structures built at init:
 

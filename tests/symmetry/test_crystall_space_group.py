@@ -31,7 +31,7 @@ def known(audit_id, why, **kwargs):
     ('1/2-x, y, z', np.diag([-1, 1, 1]), (F(1, 2), 0, 0)),
     ('x-1/2, y, z', I3, (F(1, 2), 0, 0)),
     ('x+3/2, y, z', I3, (F(1, 2), 0, 0)),
-    pytest.param('x+1/12, y, z', I3, (F(1, 12), 0, 0), marks=known('A25', 'denominators above 6')),
+    ('x+1/12, y, z', I3, (F(1, 12), 0, 0)),
     ('-y, x-y, z+1/3', [[0, -1, 0], [1, -1, 0], [0, 0, 1]], (0, 0, F(1, 3))),
 ])
 def test_read_operation(text, W, w):
