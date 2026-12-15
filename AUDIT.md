@@ -15,8 +15,8 @@ when. A fixed issue moves to *Closed* with its commit.
 | **low** | documentation, clean-up, no wrong result known |
 
 Evidence comes from runs through the public API with `uv run --locked` (Python
-3.10, numpy 2.2.6), between `dfae0d7` and `287e639`. The code and tests didn't
-change in between, so all of it holds for `287e639`.
+3.10, numpy 2.2.6): A1 to A38 at `287e639`, A39 to A44 at `1e0b48e`. Only the
+lattice changed in between.
 
 ## Summary
 
@@ -24,44 +24,42 @@ change in between, so all of it holds for `287e639`.
 
 | ID | Issue | Area |
 |---|---|---|
-| A9 | UB from two reflections puts the second out of the plane | lattice |
-| A19 | UB stays old when a lattice parameter is changed | lattice |
-| A27 | every point below the scattering plane counts as in it | lattice |
 | A22 | a symmetry that doesn't fit the lattice changes moments | symmetry |
+| A23 | the reader of operations loses translations, as in `1/2+x` | symmetry |
+| A39 | the symmetry of a site is wrong at 1/2 and 1/3 | symmetry |
+| A40 | the order of an operation is wrong for most | symmetry |
+| A12 | `symbol_HM` marks every operation as time-reversing | symmetry |
 | A21 | an anti-translation by a whole cell becomes time reversal | symmetry |
-| A23 | the reader of operations loses a term | symmetry |
 | A14 | positions are rounded; two atoms can become one | exactness |
 | A28 | the bond list cuts `d_uvw` to integers | bonds |
 | A29 | the bond list misses bonds in an oblique cell | bonds |
 | A20 | licence and numpy floor don't fit `qespace_instrument` | decision |
 
-### Medium (15)
+### Medium (14)
 
 | ID | Issue | Area |
 |---|---|---|
-| A10 | angles are returned in radians, against CONV-0002 | lattice |
-| A18 | impossible lattices and orientations are accepted | lattice |
-| A26 | `xyz` means the crystal or the sample frame | lattice |
-| A32 | `lattice_type` refuses valid lattices | lattice |
 | A11 | operations don't say in which components a vector is | symmetry |
-| A24 | a moment the site forbids is kept, with a warning | symmetry |
+| A24 | a moment the site forbids is kept, with a warning (later) | symmetry |
 | A25 | denominators above 6 are refused | symmetry |
 | A34 | valid operations with an entry above 1 are refused | symmetry |
+| A41 | the order of the operations changes from run to run | symmetry |
+| A42 | an operation accepts a singular matrix and can be changed | symmetry |
+| A43 | `x+3/2` and `x+1/2` differ without time reversal | symmetry |
 | A16 | no rule yet for reading a decimal position | exactness |
 | A1 | magnetic atoms aren't first, against the docs | atoms |
 | A17 | a default g-tensor fixes the sign of the spin | atoms |
 | A33 | an atom with a moment but no spin isn't magnetic | atoms |
 | A31 | the import configures logging | package |
 | A35 | how changed numbers and names are released | decision |
-| A37 | the six accepted CONVs have no tests | tests |
+| A37 | CONV-0006 has no test | tests |
 
-### Low (16)
+### Low (15)
 
 | ID | Issue | Area |
 |---|---|---|
-| A8 | lattice docstrings state a frame the code doesn't use | lattice |
-| A12 | `symbol_HM` is incomplete | symmetry |
 | A13 | anti-translations are documented as not working, but work | symmetry |
+| A44 | leftovers in the lattice | lattice |
 | A15 | inverses and moved positions are exact only by rounding | exactness |
 | A30 | no name says which cell coordinates belong to (parked) | names |
 | A2 | `r` is stored as fractions, returned as floats | docs |
@@ -88,8 +86,8 @@ change in between, so all of it holds for `287e639`.
   side moves its floor.
 
 **A35. How changed numbers and names are released.** *medium*
-- Fixing A9 and A14 changes results, A10 changes a unit, ADR-0002 renames. An
-  old call that silently returns degrees instead of radians is off by 57.3.
+- The lattice step changed results, a unit and names; A14 and the rest of
+  ADR-0002 will do so again.
 - `DEV.md` calls everything without a leading underscore public, so removing
   inherited helpers (A38) is a breaking change too.
 - Decided for now: nothing is released, so names and units change without
@@ -99,97 +97,75 @@ change in between, so all of it holds for `287e639`.
   the release message; old names stay as deprecated aliases that keep the old
   unit.
 
-Smaller decisions are named in the issues: A1 (order of atoms), A24 (warning or error), R2 (graphics). ADR-0002 leaves open
-whether `mSymOp.str` stays.
+Smaller decisions are named in the issues: A1 (order of atoms), A24 (warning or
+error, later), R2 (graphics).
 
 ## Lattice and orientation
 
-**A9. UB from two reflections puts the second out of the plane.** *high*, CONV-0005.
-- Place: `LatticeOriented(..., orientation=(hkl1, hkl2))`.
-- Evidence: o₁ = (1, 1, 0), o₂ = (0, 1, 2), cubic, a = 4 Å: o₂ gets z = 0.41 Å⁻¹
-  instead of 0. Against the reference case R-UB below, UB is off by up to
-  0.0098 Å⁻¹. Of 1963 random pairs in that cell 1958 are wrong, and in 621 o₂
-  is at y < 0.
-- Cause: `constructU` turns about x by the angle between the second vector and
-  its projection on the plane. That is right only for perpendicular vectors.
-- Fix: the rule of CONV-0005. The test uses R-UB; a cubic cell hides the error.
-
-**A27. Every point below the scattering plane counts as in it.** *high*, CLAUDE.md 6.8.
-- Place: `LatticeOriented.is_in_scattering_plane`.
-- Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0): (0, 0, −1), with
-  z = −1.571 Å⁻¹, gives `True`. The test is z < 10⁻⁷, not |z|.
-- Fix: |z| relative to |Q|, with a tolerance from the config. The test stays in
-  this package (maintainer, 2026-12-14); `qespace_instrument` plans its own,
-  since what counts as "in the plane" depends on the instrument.
-
-**A10. Angles are returned in radians.** *medium*, CONV-0002.
-- Place: `get_tth`, `scattering_angle` (deprecated), `get_angle_between_planes`.
-- Evidence: (1, 2, −1), λ = 1.5 Å in the cell 3.1, 4.7, 5.3 Å; 81°, 97°, 113°:
-  1.13423, which is 2θ = 64.986°.
-- Fix: degrees; released as A35 says.
-
-**A18. Impossible lattices and orientations are accepted.** *medium*, CLAUDE.md 6.6.
-- Evidence: angles (60°, 60°, 170°) give a volume of `nan`. Parallel
-  reflections (1, 1, 0), (2, 2, 0) give a UB, and so does o₁ = (0, 0, 0).
-  Negative lengths are refused.
-  U = diag(1, 1, −1) is accepted, which is no rotation. One reflection alone
-  is documented to go along +z, but (0, 0, −1) goes along −z.
-- Fix: an error that names the cause, also for infinite values and nearly
-  parallel reflections.
-
-**A19. UB stays old when a lattice parameter is changed.** *high*, ADR-0003.
-- Place: the setters `a`, `b`, `c`, `alpha`, `beta`, `gamma`, in
-  `LatticeOriented`; `lattice_parameters` and the matrices, which can be changed
-  in place in any lattice.
-- Evidence: cubic, a = 4 Å, o₁ = (1, 0, 0), o₂ = (0, 1, 0), then `lattice.a = 8`:
-  |Q| of (1, 0, 0) is 0.785 Å⁻¹ by `get_Q`, right, and 1.571 by `hkl2xyz`, old.
-  `lattice.A[0, 0] = 99` is accepted. In a crystal with a 4-fold axis `a = 5`
-  is accepted, with b = 4 (see A22).
-- Fix: a lattice is fixed once it is made, and a change gives a copy
-  (maintainer, 2026-12-14; ADR-0003).
-
-**A26. `xyz` means the crystal or the sample frame.** *medium*, ADR-0002.
-- Place: `hkl2xyz`, `uvw2xyz`, `xyz2hkl`, `xyz2uvw`, replaced in
-  `LatticeOriented` with the same docstrings.
-- Evidence: cubic, a = 4 Å, o₁ = (0, 1, 0), o₂ = (1, 0, 0): (0, 1, 0) gives
-  (0, 1.571, 0) in `Lattice` and (1.571, 0, 0) Å⁻¹ in `LatticeOriented`.
-- Fix: `_xyz` is always the crystal frame; add `hkl2sample` and `uvw2sample`.
-
-**A32. `lattice_type` refuses valid lattices.** *medium*
-- Evidence: a `ValueError` for (4, 5, 5 Å; 90°, 90°, 90°), (4, 5, 4; 90, 100, 90)
-  and (4, 5, 6; 80, 80, 100). Equal parameters by accident, or a tetragonal
-  axis other than c, aren't foreseen.
-- Fix: remove the property (maintainer, 2026-12-14).
-
-**A8. Lattice docstrings state a frame the code doesn't use.** *low*
-- Evidence: "a || x, b* || y" and "B ... upper triangle matrix"; the code has
-  a ∥ x, c* ∥ z and B lower triangular, as CONV-0004 says. `reciprocal_volume`
-  asks "What about the pi factor?"; it is (2π)³/V.
-- Fix: the docstrings follow CONV-0003 and CONV-0004.
+**A44. Leftovers in the lattice.** *low*
+- `get_Q` and `get_angle_between_planes` return `nan` for `nan` input; `get_tth`
+  then says that the wavelength is too long.
+- `scattering_angle` is a deprecated copy of `get_tth`. Nothing is released, so it
+  can go.
+- The text form of a `Lattice` ends in `>` instead of `)`; a docstring says
+  "constants" for the lattice lengths.
+- To watch: `get_tth` refuses a whole array if one point is out of reach. For a
+  map `nan` at that point may be more useful.
 
 ## Symmetry
+
+**A23. The reader of operations loses translations.** *high*, CLAUDE.md 4.2.
+- Place: `mSymOp.from_string`, `cSymOp.from_string`.
+- Evidence: `1/2+x, y, z, +1` is read as `x, y, z, +1`, without a message. The
+  International Tables and CIF files write operations in this order too.
+  `x+1/2+1/2, y, z, -1` is read as `x+1/2, y, z, -1`.
+- Other strings are refused without naming the cause: `1/2-x` gives an
+  `IndexError`, `x+1/12` a `SyntaxError`, `x+1` "Invalid literal for Fraction".
+- Cause: a translation is taken from the last four characters only; the rest is
+  evaluated as Python, and halves are cut to integers.
+- Fix: read the whole expression, in any order of its terms, or refuse it, naming
+  the string. Test negative and whole-cell shifts, 1/12 and text left over at the
+  end. Three fields given to a magnetic operation say that the time reversal is
+  missing (ADR-0002).
+
+**A39. The symmetry of a site is wrong at 1/2 and 1/3.** *high*
+- Place: `MSG.get_point_symmetry`, `MSG.get_orbit`.
+- Evidence: in P-1 the site (½, 0, 0) lies on an inversion centre, and only the
+  identity is found (1 operation, 2 expected). On the 3-fold axis at (1/3, 2/3, 0)
+  it is 1 instead of 3. `get_orbit` gives 1 position in both cases, so orbit times
+  site symmetry isn't the order of the group.
+- Evidence: from (−10⁻¹⁷, 0, 0) on a 3-fold axis `get_orbit` gives 3 positions,
+  with coordinates 0 and 1, instead of 1.
+- Cause: positions that differ by a whole cell count as different.
+- Fix: compare modulo a whole cell; with exact positions (ADR-0001) it needs no
+  tolerance.
+
+**A40. The order of an operation is wrong for most.** *high*
+- Place: `mSymOp.multiplicity`, "N for which g^N=1". The sorting of operations
+  uses it.
+- Evidence: 2-fold axis, mirror and inversion give 1 (2 expected), 4-fold and −4
+  give 2 (4), 6-fold, −3 and −6 give 3 (6). Only 1 and 3 are right.
+- Fix: count the products until the identity; call it `order`, since a
+  multiplicity is a property of a site.
+
+**A12. `symbol_HM` marks every operation as time-reversing.** *high*
+- Evidence: the identity `x, y, z, +1` gives `1'`, like `x, y, z, -1`. Every
+  operation except 1 and −1 gives `?`.
+- Fix: remove it; nothing uses it (maintainer, 2026-12-15). A symbol would need
+  the axis and the screw or glide part as well.
 
 **A22. A symmetry that doesn't fit the lattice changes moments.** *high*, CLAUDE.md 6.6, CONV-0006.
 - Place: `Crystal`, where the group meets the lattice.
 - Evidence: a 4-fold axis along c in a cell of 4 × 5 × 6 Å is accepted, and a
   moment of 1 μ_B becomes 1.25 μ_B on two of the four atoms.
-- Fix: check Wᵀ G W = G for the generators, with a tolerance from the config,
-  and again if the lattice changes.
+- Fix: an error unless Wᵀ G W = G for the generators, within
+  `tolerances.geometric`, relative (maintainer, 2026-12-15).
 
 **A21. An anti-translation by a whole cell becomes time reversal.** *high*, CLAUDE.md 4.2, CONV-0006.
 - Place: `mSymOp`, on construction.
 - Evidence: the translation (1, 0, 0) with θ = −1 gives `x, y, z, -1`, which
   forbids every moment. It happens when a group is given in the parent cell.
 - Fix: a message or an error. Time reversal given as such stays valid.
-
-**A23. The reader of operations loses a term.** *high*, CLAUDE.md 4.2.
-- Place: `mSymOp.from_string`.
-- Evidence: `x+1/2+1/2, y, z, -1` is read as `x+1/2, y, z, -1`. Other unusual
-  strings are refused without naming the cause: `x+1/12` gives a
-  `SyntaxError`, `x+1` "Invalid literal for Fraction".
-- Fix: read the whole expression or refuse it, naming the string. Test negative
-  and whole-cell shifts, 1/12 and text left over at the end. Three fields given
-  to a magnetic operation say that the time reversal is missing (ADR-0002).
 
 **A11. Operations don't say in which components a vector is.** *medium*, CONV-0006, ADR-0002.
 - Place: `mSymOp.transform_axial_vec`, `transform_polar_vec`.
@@ -203,8 +179,10 @@ whether `mSymOp.str` stays.
 - Evidence: an atom on a mirror plane normal to z keeps the moment (1, 0, 1) μ_B,
   where only (0, 0, m) is allowed. The order of the generators made no
   difference in the one case tried.
-- Fix, to be decided: warning or error. The advisor recommends an error that
-  names the site, the operation and the difference.
+- Decided for now: it stays a warning, to be reconsidered later (maintainer,
+  2026-12-15). The advisor's proposal then: an error that names the site, the
+  operation and the allowed moment, since a structure with that moment doesn't
+  have the symmetry of the group (CONV-0006).
 
 **A25. Denominators above 6 are refused.** *medium*, ADR-0001.
 - Evidence: inversion with the translation (1/12, 0, 0) gives a `ValueError`,
@@ -220,17 +198,33 @@ whether `mSymOp.str` stays.
   allows it. It gives a `ValueError`.
 - The check also stops infinite groups: two mirrors, `-x, y, z` and
   `-x-y, y, z`, generate one, and are stopped by it.
-- Fix: check for a finite group instead, before a large table is made.
+- With larger entries the inverse breaks: its floats are cut to integers, which is
+  wrong for 1011 of 3000 random matrices with entries up to 4.
+- Fix: an exact inverse, and a check for a finite group before a large table is
+  made: at most 48 different W, each of order 1, 2, 3, 4 or 6.
+
+**A41. The order of the operations changes from run to run.** *medium*
+- Evidence: the first operations of 4/mmm differ between Python processes; they
+  follow the random hash of the generators.
+- An index into the operations (`get_orbit(return_indices=True)`) therefore means
+  nothing outside its run, and neither do stored references.
+- Fix: keep the generators in the order given.
+
+**A42. An operation accepts a singular matrix and can be changed.** *medium*, CLAUDE.md 6.6.
+- Evidence: `x, x, z, +1` (determinant 0) is accepted. `g.matrix[0, 0] = -1`
+  changes g, also inside a group; its text then no longer agrees.
+- Fix: det W = ±1; read-only, as for a lattice (ADR-0003).
+
+**A43. `x+3/2` and `x+1/2` differ without time reversal.** *medium*, CONV-0006.
+- Evidence: `cSymOp` doesn't reduce a translation to one cell when it is read,
+  while products are reduced. `mSymOp` reduces always.
+- Fix: one reader and one rule for both.
 
 **A13. Anti-translations are documented as not working, but work.** *low*
 - Place: `MSG.from_xyz_strings` docstring, note 2.
 - Evidence: two published groups come out right, see R-MSG below. The note may
   come from a group given in the parent cell (A21); that is a guess.
 - Fix: correct the docstring; both groups become tests.
-
-**A12. `symbol_HM` is incomplete.** *low*
-- Evidence: `?` for the 3-fold `-y, x-y, z, +1`.
-- Fix: complete it or say what it covers.
 
 ## Exact arithmetic (ADR-0001)
 
@@ -310,20 +304,10 @@ whether `mSymOp.str` stays.
 - Fix: remove the configuration. `qespace_instrument` asks for an import without
   effects.
 
-**A37. The six accepted CONVs have no tests.** *medium*, CLAUDE.md 7.6.
-- The lattice has none at all: `tests/test_lattice.py` is a stub.
-- Each test names its CONV. What each has to tell apart:
-
-  | CONV | Case |
-  |---|---|
-  | 0001 | a basis that isn't symmetric, so a transpose shows |
-  | 0002 | a known angle, in degrees |
-  | 0003 | the reciprocal volume (2π)³/V and the phase Q·r |
-  | 0004 | A and B each, in a triclinic cell; UB can't show the frame |
-  | 0005 | R-UB, with the signs of all components |
-  | 0006 | a moment in a hexagonal cell; (1, 0, 0) → (−1, 1, 0) under the 3-fold |
-
-- Where the code doesn't follow, a strict `xfail` (A9, A10).
+**A37. CONV-0006 has no test.** *medium*, CLAUDE.md 7.6.
+- It needs a moment in a hexagonal cell, (1, 0, 0) → (−1, 1, 0) under the 3-fold
+  for (h, k, l), and R-MSG. CONV-0001 to CONV-0005 are tested in
+  `tests/test_lattice.py`.
 
 **A2. `r` is stored as fractions, returned as floats.** *low*. Say so in the `Atom`
 docstring; see A16.
@@ -341,8 +325,7 @@ The tree in `ARCHITECTURE.md` omits those in `databases/` and `utils/`. Remove
 them all.
 
 **A36. Smaller errors in the documents.** *low*
-- `README.md`: the quick start could give its result (4 Cu sites) and warn about
-  A9 and A10 until they are fixed; the tested versions are `OPEN:`.
+- `README.md`: the quick start could give its result (4 Cu sites); the tested versions are `OPEN:`.
 - `DEV.md`: `uv run --locked pytest` is the check that fails on a stale lock
   file; "wheels only" holds for numpy only; the `compat-matrix` markers it
   mentions are gone from `README.md`.
@@ -392,7 +375,7 @@ a, b, c = 4, 5, 7 Å; α, β, γ = 85°, 100°, 115°; o₁ = (1, 1, 0), o₂ = 
 | (0.5, 0, 1.25) | 1.539387 | −9.7579 | 1.256823 |
 
 (UB)ᵀ UB = (2π)² G⁻¹ holds for a wrong U as well; only the signed components
-show A9.
+show a wrong U.
 
 **R-MSG. Two magnetic groups with anti-translations.** J. M. Perez-Mato et al.,
 Annu. Rev. Mater. Res. 45, 217 (2015), DOI 10.1146/annurev-matsci-070214-021008.
@@ -423,22 +406,22 @@ as Cartesian it would be 4.24.
 ## What `qespace_instrument` needs
 
 From its report of 2026-12-14. It wants to drop its own lattice classes and use
-this package. Checked here at `287e639`:
+this package. Since `1e0b48e`:
 
 | Need | State |
 |---|---|
-| N1 a lattice from lengths in Å and angles in degrees, any crystal system | yes, tried cubic to triclinic; bad input A18 |
+| N1 a lattice from lengths in Å and angles in degrees, any crystal system | yes |
 | N2 \|Q\| in Å⁻¹ for arrays of any (h, k, l) | yes |
-| N3 UB from two reflections, not perpendicular, any lattice | **no**, A9 |
-| N4 components of (h, k, l) through UB | wrong through A9; name A26 |
-| N5 arrays: last axis (h, k, l), any axes before it; one point gives one value | yes, for (2, 4, 3) and (3,) |
-| N6 UB never old after a change | **no**, A19 |
-| N7 clear errors, never a silent `nan` | **no**, A18 |
+| N3 UB from two reflections, not perpendicular, any lattice | yes, R-UB within 5·10⁻¹⁰ Å⁻¹ |
+| N4 components of (h, k, l) through UB | yes, `hkl2sample` |
+| N5 arrays: last axis (h, k, l), any axes before it; one point gives one value | yes |
+| N6 UB never old after a change | yes, ADR-0003 |
+| N7 clear errors, never a silent `nan` | yes for lattice and orientation; `nan` as (h, k, l), A44 |
 | N8 light import, numpy ≥ 1.21.3, GPL-2.0-only | **no**, A20, A31 |
 
 It keeps the lab frame, the angles of the instrument, the resolution, and the
-mosaic, size and shape of the sample. Later it needs the way back from Q_sample
-to (h, k, l). Open there: who owns the table of d-spacings of monochromator
+mosaic, size and shape of the sample. The way back from Q_sample to
+(h, k, l), needed later, is `sample2hkl`. Open there: who owns the table of d-spacings of monochromator
 crystals, this package, `qespace_neutrondata` or the instrument. Its own tests are the last check once
 it uses this package.
 
@@ -449,3 +432,15 @@ it uses this package.
   lists a commit's test changes with the commit that needs them.
 - **A7.** Conventions were recorded in `ARCHITECTURE.md`. Now CONV-0001 to
   CONV-0006, merged in `287e639`.
+- Lattice and orientation, merged in `1e0b48e`:
+
+  | ID | Was | Commit |
+  |---|---|---|
+  | A19 | UB stayed old after a parameter was set (high) | `ce8a2e5` |
+  | A18 | impossible lattices and orientations were accepted (medium) | `ce8a2e5`, `317cb08` |
+  | A9 | UB from two reflections put the second out of the plane (high) | `317cb08` |
+  | A26 | `xyz` meant the crystal or the sample frame (medium) | `8c58eaf` |
+  | A27 | points below the scattering plane counted as in it (high) | `8c58eaf` |
+  | A32 | `lattice_type` refused valid lattices (medium); removed | `8c58eaf` |
+  | A10 | angles in radians (medium) | `a94d142` |
+  | A8 | docstrings stated a wrong frame (low) | `a94d142` |
