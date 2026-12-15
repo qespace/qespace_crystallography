@@ -22,6 +22,16 @@ Numerical tolerances
     whether a symmetry fits the lattice of a `Crystal`: each entry of
     W^T G W - G relative to sqrt(G_ii G_jj), for each generator.
     Default 1e-5.
+`tolerances.special_position`
+    Distance in Å, measured with the metric of the lattice, within which a
+    `Crystal` warns that an atom lies near a special position: a site of
+    higher symmetry. The atom is never moved there (ADR-0001). Default 1e-3 Å
+    (maintainer, 2026-12-15).
+`tolerances.min_distance`
+    Distance in Å below which a `Crystal` warns that two of its atoms are too
+    close, periodic images included. Default 0.5 Å (maintainer, 2026-12-15):
+    shorter than any bond in a solid (O-H, the shortest, is about 0.96 Å), far
+    longer than the pairs a misread special position makes.
 
 Functions read the tolerances at call time, so changes apply immediately::
 
@@ -40,6 +50,8 @@ from dataclasses import dataclass, fields, replace
 class Tolerances:
     numeric: float = 1e-10
     geometric: float = 1e-5
+    special_position: float = 1e-3      # Å
+    min_distance: float = 0.5           # Å
 
 
 tolerances = Tolerances()

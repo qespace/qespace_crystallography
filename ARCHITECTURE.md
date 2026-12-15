@@ -101,6 +101,15 @@ floats in `MSG.get_point_symmetry` and `MSG.get_orbit` (modulo a whole cell, per
 sites given as fractions are compared exactly), and whether the symmetry of a `Crystal` fits its lattice
 (each entry of WᵀGW − G relative to √(G_ii G_jj), for each generator, CONV-0006); other existing `np.allclose`
 calls do not use it yet.
+`config.tolerances.special_position` (10⁻³ Å) and `config.tolerances.min_distance` (0.5 Å) are distances
+in Å, read when a `Crystal` is made: it warns once about the atoms given within the first of a special
+position, and once about the pairs of atoms closer than the second, periodic images included. Both
+measure with the metric of the lattice; neither moves an atom.
+
+A special position is found in exact arithmetic (`crystal.py`): each operation with W ≠ 1 fixes the points
+(W − I) p = n − w, with n the whole cell nearest to g(r) − r; those within `special_position` of r are
+intersected, nearest first, and the point of the intersection nearest to r in the metric is named with the
+distance. Coordinates the intersection fixes stay exact; the free ones are floats.
 
 ## Group theory layer (`symmetry/group.py`)
 

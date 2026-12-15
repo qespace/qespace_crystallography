@@ -387,7 +387,6 @@ def test_r_sn_printed_count(generators, atoms):
     crystal, _ = build(HEX, generators, [Atom(label='Sn', r=SN_PRINTED)])
     assert len(crystal.atoms_all) == atoms
 
-@known('A14, A16', 'the printed coordinates are rounded, without a message')
 def test_r_sn_printed_warns_p63mmc():
     '''In P6_3/mmc the special position is the point 2c, (1/3, 2/3, 1/4): at |d| = a sqrt(dx^2 + dy^2 - dx dy),
     d = (0.33333 - 1/3, 0.66667 - 2/3), 3.3e-5 Å for a = 5.7 Å.'''
@@ -398,7 +397,6 @@ def test_r_sn_printed_warns_p63mmc():
     assert 'Sn' in message and '(1/3, 2/3, 1/4)' in message and f'{distance:.3g} Å' in message
     assert len(close(messages)) == 1
 
-@known('A14, A16', 'the printed coordinates are rounded, without a message')
 def test_r_sn_printed_warns_mn3sn():
     '''In the group MN3SN the special position near Sn is the line (2y, y, 1/4), x = 2y - 1, kept by
     x, x-y, z; (1/3, 2/3, 1/4) is a point of it with no more symmetry. With e = 2 * 0.66667 - 1 - 0.33333
@@ -423,7 +421,6 @@ def test_r_sn_on_the_line_no_warning():
 #########################################################################################
 # A site close to a special position on purpose stays where it is
 
-@known('A14', 'the site is rounded onto the special position, without a message')
 def test_site_near_special_position_stays_and_warns():
     '''x = 0.000125 beside the centre of P-1 in a cell of 4 Å: 5e-4 Å from (0, 0, 0), within 1e-3 Å.'''
     crystal, messages = build(CUBIC, P1BAR, [Atom(label='Fe', r=(0.000125, 0, 0))])
@@ -432,7 +429,6 @@ def test_site_near_special_position_stays_and_warns():
     assert len(special(messages)) == 1
     assert 'Fe' in special(messages)[0] and '(0, 0, 0)' in special(messages)[0] and '0.0005 Å' in special(messages)[0]
 
-@known('A45', 'the distance to a special position is not in config')
 def test_special_position_distance_from_config():
     atom = lambda: [Atom(label='Fe', r=(0.000125, 0, 0))]
     assert config.Tolerances().special_position == 1e-3
@@ -442,7 +438,6 @@ def test_special_position_distance_from_config():
     _, messages = build(CUBIC, P1BAR, atom())
     assert len(special(messages)) == 1
 
-@known('A14', 'the site is rounded onto the special position')
 def test_site_beyond_the_distance_no_special_warning():
     '''x = 0.0004 in a cell of 4 Å: 1.6e-3 Å from the centre, beyond 1e-3 Å; the pair is 3.2e-3 Å apart.'''
     crystal, messages = build(CUBIC, P1BAR, [Atom(label='Fe', r=(0.0004, 0, 0))])
@@ -450,7 +445,6 @@ def test_site_beyond_the_distance_no_special_warning():
     assert special(messages) == []
     assert len(close(messages)) == 1 and '0.0032 Å' in close(messages)[0]
 
-@known('A14', 'the site is rounded onto the special position')
 def test_near_a_line_names_the_line():
     '''(0.2, 0.2001, 0) in P4/mmm: 4e-4 * sin(45 deg) = 2.8e-4 Å from the line (x, x, 0), at (0.20005, 0.20005, 0).'''
     _, messages = build(TETRAGONAL, P4MMM, [Atom(label='Fe', r=(0.2, 0.2001, 0))])
@@ -474,7 +468,6 @@ def triclinic_distance(d_uvw):
     d = np.array(d_uvw, dtype=float)
     return np.sqrt(d @ G @ d)
 
-@known('A14', 'no check of the distances between atoms')
 def test_close_atoms_across_the_cell_warn_once():
     '''(0.99, 0.495, 0.5) and (0.01, 0.505, 0.5) in P1: (0.02, 0.01, 0) apart across the cell, 0.0785 Å.'''
     atoms = [Atom(label='A', r=(0.99, 0.495, 0.5)), Atom(label='B', r=(0.01, 0.505, 0.5))]
@@ -485,7 +478,6 @@ def test_close_atoms_across_the_cell_warn_once():
     assert 'A' in message and 'B' in message and f'{distance:.3g} Å' in message
     assert special(messages) == []
 
-@known('A45', 'the minimum distance between atoms is not in config')
 def test_minimum_distance_from_config():
     atoms = lambda: [Atom(label='A', r=(0.99, 0.495, 0.5)), Atom(label='B', r=(0.01, 0.505, 0.5))]
     assert config.Tolerances().min_distance == 0.5

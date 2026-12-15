@@ -33,7 +33,9 @@ crystal.atoms_all[0].r_uvw                                      # (Fraction(1, 1
 
 A position is kept as it is given: text and fractions exactly, a float by its shortest decimal,
 so `0.33333` is 33333/100000 and the float `1/3` is 0.3333333333333333. Give a special position
-as a fraction or as text, such as `Atom(label='Sn', r=('1/3', '2/3', '1/4'))`.
+as a fraction or as text, such as `Atom(label='Sn', r=('1/3', '2/3', '1/4'))`. A `Crystal` never
+moves an atom; it warns if one lies within `config.tolerances.special_position` (10⁻³ Å) of a
+special position, and if two atoms are closer than `config.tolerances.min_distance` (0.5 Å).
 
 A lattice alone, and mounted on an instrument. Both are fixed once made, `replace` gives a changed copy:
 
