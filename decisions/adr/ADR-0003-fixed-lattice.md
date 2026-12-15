@@ -11,8 +11,8 @@ superseded_by:
 
 A lattice holds six parameters, and everything else (A, B, the metric tensors,
 for a mounted crystal also U and UB) follows from them and the orientation. If
-the parameters can change, every derived quantity has to follow. Today they
-don't: after a change of a, |Q| is new and UB is old (`AUDIT.md` A19). In a
+the parameters can change, every derived quantity has to follow. Before this
+ADR they didn't: after a change of a, |Q| was new and UB old (`AUDIT.md` A19). In a
 crystal the atoms and the symmetry depend on the lattice as well. It builds on
 CONV-0004 and CONV-0005.
 
@@ -35,9 +35,14 @@ Option 1 (maintainer, 2026-12-14).
 
 - It holds for the parameters and for the orientation of a mounted crystal,
   since UB depends on both.
-- Nothing handed out can be used to change the object: matrices are read-only.
+- Nothing handed out can be used to change the object: matrices are handed out
+  as read-only copies. A read-only flag alone isn't enough, since numpy makes
+  copied and unpickled arrays writeable again.
 - A lattice offers a copy with some parameters changed, a mounted crystal also
   one with another orientation. The copy is checked like a new object.
+- A copy keeps the orientation as it was given: with new parameters, two
+  reflections are put in the plane again, while a given U stays the same. No
+  orientation means U = 1, not "keep the old one".
 - A crystal has no such copy: its atoms and symmetry belong to its lattice. It
   is made anew.
 
@@ -49,4 +54,7 @@ Option 1 (maintainer, 2026-12-14).
 - Tests: every way to change a lattice fails and leaves it as it was, also
   through the returned matrices and the caller's own input; a changed copy
   equals a lattice made with the new values, and the original stays the same.
-- To watch: the time to make a lattice, for fits.
+- A crystal is a kind of lattice in the code, so it has to refuse the copy
+  explicitly.
+- To watch: the time to make a lattice, for fits. It is about 0.1 ms, 0.5 ms with
+  an orientation.
