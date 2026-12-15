@@ -14,8 +14,13 @@ Numerical tolerances
     Tolerance for comparing positions and directions given by the user,
     e.g. fractional coordinates `0.3333`. Used for the orientation of a
     mounted crystal: the sine of the angle between its two reflections,
-    and the deviation of a given matrix U from a rotation; and for the
-    scattering plane: |z| relative to |Q|.
+    and the deviation of a given matrix U from a rotation; for the
+    scattering plane: |z| relative to |Q|; and for sites given as floats
+    in `MSG.get_point_symmetry` and `MSG.get_orbit`: two positions are
+    the same if they differ by a whole cell within it, in each fractional
+    coordinate. Positions given as fractions are compared exactly. Also
+    whether a symmetry fits the lattice of a `Crystal`: each entry of
+    W^T G W - G relative to sqrt(G_ii G_jj), for each generator.
     Default 1e-5.
 
 Functions read the tolerances at call time, so changes apply immediately::

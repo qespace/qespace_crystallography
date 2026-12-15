@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 # Internal
 
+from . import config
 from .lattice import Lattice
 
 import logging
@@ -71,14 +72,24 @@ class Crystal(Lattice):
         lattice_parameters: [a,b,c, alpha,beta,gamma]
             Lattice lengths in angstroem, lattice angles in degrees.
         MSG: `MSG`
-            Magnetic space group of the crystal.
+            Magnetic space group of the crystal. Each operation keeps the metric of the
+            lattice, W^T G W = G (CONV-0006).
         atoms: list[`Atoms`]
             List of unique atoms in the crystal.
+
+        Raises
+        ------
+        ValueError
+            If an operation of `MSG` doesn't keep the metric of the lattice: an entry of
+            W^T G W - G, relative to sqrt(G_ii G_jj), is above `config.tolerances.geometric`.
+            Make the lattice parameters equal where the symmetry asks for it, or give the
+            lower symmetry.
         '''
         # Lattice
         super().__init__(lattice_parameters)
 
-        # MSG
+        # MSG, which must fit the lattice
+        self._check_symmetry_fits(MSG)
         self._MSG = MSG
 
         atom_labels = [atom.label for atom in atoms]
@@ -139,6 +150,28 @@ class Crystal(Lattice):
     
     ################################################################################
     # Functionalities
+
+    def _check_symmetry_fits(self, group: 'MSG'):
+        '''Raise a ValueError unless every generator of `group` keeps the metric, W^T G W = G.
+
+        Each entry is compared with its own scale: |(W^T G W - G)_ij| / sqrt(G_ii G_jj), that is
+        a relative difference of squared lengths on the diagonal and of cosines off it, so a
+        long axis doesn't hide a mismatch of the short ones. The largest is compared with
+        `config.tolerances.geometric`, read at call time. The generators suffice: products of
+        operations that keep G keep it too.
+        '''
+        G = self.G
+        scale = np.sqrt(np.outer(np.diag(G), np.diag(G)))
+        tolerance = config.tolerances.geometric
+        for g in group.generators:
+            W = g.matrix
+            deviation = np.max(np.abs(W.T @ G @ W - G) / scale)
+            if deviation > tolerance:
+                raise ValueError(
+                    f'The operation {g.to_string()!r} does not fit the lattice {tuple(float(x) for x in self.lattice_parameters)}: '
+                    f'an entry of W^T G W differs from the metric G by {float(deviation):.3g} relative to '
+                    f'sqrt(G_ii G_jj), above the tolerance {tolerance:g} (config.tolerances.geometric). Make the '
+                    'lattice parameters equal where the symmetry asks for it, or give the lower symmetry.')
 
     def replace(self, **changes):
         '''Not for a crystal: its atoms and symmetry belong to its lattice.
