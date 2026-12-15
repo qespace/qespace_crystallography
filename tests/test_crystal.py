@@ -10,9 +10,10 @@ import pytest
 
 from qespace_crystallography import Crystal, MSG, Atom
 from qespace_crystallography import config, mSymOp
+from qespace_crystallography.lattice import Lattice
 
 from .helpers import assert_no_numpy_scalar_repr
-from .symmetry._references import NIO_CENTRINGS, NIO_ROWS, nio_reference
+from .symmetry._references import GDMN2O5_ROWS, NIO_CENTRINGS, NIO_ROWS, nio_reference
 
 
 
@@ -108,11 +109,73 @@ def test_nio_atoms_and_moments():
         assert np.array_equal(atom_at(crystal, np.array(r_uvw, dtype=float)).m, m_xyz)
 
 
-@pytest.mark.skip(reason='R-MSG data missing, AUDIT.md A13: the atomic positions of GdMn2O5 (ICSD 97046) '
-                         'are not in this repository; its group is tested in test_magnetic_symmetry.py')
-def test_gdmn2o5_atoms():
-    '''24 magnetic atoms on sites of 4, 4, 8, 4, 4, with the moments of Table 2 of Perez-Mato et al. (2015);
-    a z component on the first Gd site gives the warning of A24.'''
+# GdMn2O5, Table 2 of Perez-Mato et al. (2015): label, position as printed (fractional, cell 2a, b, c),
+# moment along a, b, c (mu_B), |M| as printed. The O sites are used for counts only.
+GDMN2O5_ATOMS = [
+    ('Gd1_1', (0.06975, 0.17160, 0.0), (4.87, 1.63, 0.0), 5.14),
+    ('Gd1_2', (0.93025, 0.82840, 0.0), (-4.51, -1.5, 0.0), 4.75),
+    ('Mn1', (0.0, 0.5, 0.25510), (-2.85, 0.95, 0.0), 3.00),
+    ('Mn2_1', (0.20590, 0.35180, 0.5), (3.8, -1.27, 0.0), 4.01),
+    ('Mn2_2', (0.79410, 0.64820, 0.5), (3.8, -1.27, 0.0), 4.01),
+]
+GDMN2O5_OXYGEN = [(0.0, 0.0, 0.26970), (0.07630, 0.44860, 0.0), (0.92370, 0.55140, 0.0), (0.07270, 0.43560, 0.5),
+                  (0.92730, 0.56440, 0.5), (0.19970, 0.20760, 0.24500), (0.80030, 0.79240, 0.24500)]
+# The paper gives no lattice parameters: two arbitrary orthorhombic cells, not literature values (Å, degrees).
+# Nothing tested depends on them, and with an orthorhombic cell, components along a, b, c are x, y, z.
+ARBITRARY_CELLS = [(14.0, 8.0, 6.0, 90, 90, 90), (10.0, 12.0, 4.0, 90, 90, 90)]
+
+def gdmn2o5(cell, moments=None, oxygen=False):
+    '''GdMn2O5 in `cell`, with the group of rows 2, 3, 5 of Table 1 (helpers in symmetry/_references.py).
+
+    Positions are the printed decimals; the package rounds them (AUDIT.md A14), which changes none of the
+    counts or magnitudes tested: no printed coordinate is near a special value but the exact 0 and 1/2.
+    Spin numbers only make the atoms magnetic.
+    '''
+    rows = [row for row, _ in GDMN2O5_ROWS]
+    group = MSG.from_strings([rows[1], rows[2], rows[4]])
+    lattice = Lattice(cell)
+    moments = moments or {}
+    atoms = [Atom(label=label, r=r_uvw, m=lattice.abc2xyz(moments.get(label, m_abc)), s=7/2 if label[:2] == 'Gd' else 2)
+             for label, r_uvw, m_abc, _ in GDMN2O5_ATOMS]
+    if oxygen:
+        atoms += [Atom(label=f'O{n}', r=r_uvw) for n, r_uvw in enumerate(GDMN2O5_OXYGEN)]
+    return Crystal(cell, MSG=group, atoms=atoms)
+
+def site_of(atom):
+    return atom.label.rsplit('_', 1)[0]
+
+@pytest.mark.parametrize('cell', ARBITRARY_CELLS)
+def test_gdmn2o5_atoms(cell, caplog):
+    '''AUDIT.md R-MSG, A13: 24 magnetic atoms on sites of 4, 4, 8, 4, 4, each with the |M| of Table 2
+    (within its rounding of 0.01 mu_B), Gd and Mn2 in the ab plane; no A24 warning for the published moments.'''
+    with caplog.at_level(logging.WARNING, logger='Symmetry'):
+        crystal = gdmn2o5(cell)
+    assert not caplog.records
+
+    assert len(crystal.atoms_magnetic) == 24
+    counts = {label: sum(site_of(atom) == label for atom in crystal.atoms_magnetic) for label, *_ in GDMN2O5_ATOMS}
+    assert counts == {'Gd1_1': 4, 'Gd1_2': 4, 'Mn1': 8, 'Mn2_1': 4, 'Mn2_2': 4}
+    for label, _, _, M in GDMN2O5_ATOMS:
+        for atom in crystal.atoms_magnetic:
+            if site_of(atom) == label:
+                assert abs(np.linalg.norm(atom.m) - M) <= 0.01, (label, atom.m)
+                if label != 'Mn1':
+                    assert atom.m[2] == 0
+
+def test_gdmn2o5_oxygen_count():
+    '''40 O in the cell (2a, b, c): 20 of Pbam doubled; sites of 8, 4, 4, 4, 4, 8, 8.'''
+    crystal = gdmn2o5(ARBITRARY_CELLS[0], oxygen=True)
+    oxygen = [atom for atom in crystal.atoms_all if atom.label.startswith('O')]
+    assert len(oxygen) == 40
+    assert sorted(sum(site_of(atom) == f'O{n}' for atom in oxygen) for n in range(7)) == [4, 4, 4, 4, 8, 8, 8]
+
+@pytest.mark.parametrize('cell', ARBITRARY_CELLS)
+def test_gdmn2o5_z_component_on_gd_warns(cell, caplog):
+    '''A24, still a warning: m\'_001 (x, y, -z, -1) leaves Gd1_1 in place and forbids a z component.'''
+    with caplog.at_level(logging.WARNING, logger='Symmetry'):
+        gdmn2o5(cell, moments={'Gd1_1': (4.87, 1.63, 1.0)})
+    assert any('does not respect symmetry' in record.getMessage() and 'Gd1_1' in record.getMessage()
+               for record in caplog.records)
 
 
 DOUBLED = ['x+1/2, y, z, -1', '-x, -y, -z, +1']     # a cell doubled along a, written out in test_magnetic_symmetry
