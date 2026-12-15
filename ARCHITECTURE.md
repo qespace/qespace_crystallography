@@ -90,8 +90,9 @@ checked object against `config.tolerances.numeric` (default `1e-10`); below it c
 carrying `deviation`, `tolerance` and failing batch `indices`). Read the tolerance at call time,
 never as a default argument, so `config.tolerances.numeric = ...` and `override_tolerances(...)` apply.
 `config.tolerances.geometric` (`1e-5`) is for comparing user-given positions and directions, such as
-the two reflections of an orientation or the distance from the scattering plane; existing
-`np.allclose` calls do not use it yet.
+the two reflections of an orientation, the distance from the scattering plane, or two sites given as
+floats in `MSG.get_point_symmetry` and `MSG.get_orbit` (modulo a whole cell, per fractional coordinate;
+sites given as fractions are compared exactly); other existing `np.allclose` calls do not use it yet.
 
 ## Group theory layer (`symmetry/group.py`)
 

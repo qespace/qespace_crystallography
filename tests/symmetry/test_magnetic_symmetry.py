@@ -509,25 +509,19 @@ ORDERS = [
     ('x+1/2, y, z, +1', 2),
     ('x+1/2, y, z, -1', 2),
 ]
-RIGHT_TODAY = {'x, y, z, +1', '-y, x-y, z, +1', '-y, x-y, z+1/3, +1'}
-
-@pytest.mark.parametrize('text, order', [
-    (text, order) if text in RIGHT_TODAY else pytest.param(text, order, marks=known('A40', 'only 1 and 3 are right'))
-    for text, order in ORDERS])
+@pytest.mark.parametrize('text, order', ORDERS)
 def test_order_of_operation(text, order):
     g = mSymOp.from_string(text)
-    assert g.multiplicity == order
+    assert g.order == order
     power = g
     for _ in range(order - 1):
         assert power != mSymOp.identity()
         power = power * g
     assert power == mSymOp.identity()
 
-@known('A40', 'the order is wrong for most operations')
 def test_order_in_a_sheared_cell():
-    assert make([[-1, -2, 0], [0, 1, 0], [0, 0, 1]]).multiplicity == 2
+    assert make([[-1, -2, 0], [0, 1, 0], [0, 0, 1]]).order == 2
 
-@known('A12', '`symbol_HM` marks every operation as time-reversing')
 def test_no_symbol_HM():
     assert not hasattr(mSymOp.identity(), 'symbol_HM')
 
@@ -539,28 +533,26 @@ P1BAR = ['-x, -y, -z, +1']
 P3 = ['-y, x-y, z, +1']
 P4MMM = ['-y, x, z, +1', '-x, -y, -z, +1', 'x, -y, z, +1']        # order 16, ITA No. 123
 
-ON_BOUNDARY = known('A39', 'positions that differ by a whole cell count as different')
-EXACT = known('A39', 'a position given as fractions is refused with a TypeError')
 SITES = [
     (P1BAR, (0.1, 0.2, 0.3), 2),
-    pytest.param(P1BAR, (0.5, 0, 0), 1, marks=ON_BOUNDARY),
-    pytest.param(P1BAR, (0.5, 0.5, 0.5), 1, marks=ON_BOUNDARY),
-    pytest.param(P1BAR, (F(1, 2), F(0), F(1, 2)), 1, marks=EXACT),
-    pytest.param(P1BAR, (1.5, -1, 2), 1, marks=ON_BOUNDARY),                # a whole cell off
+    (P1BAR, (0.5, 0, 0), 1),
+    (P1BAR, (0.5, 0.5, 0.5), 1),
+    (P1BAR, (F(1, 2), F(0), F(1, 2)), 1),
+    (P1BAR, (1.5, -1, 2), 1),                # a whole cell off
     (P3, (0.1, 0.2, 0.3), 3),
     (P3, (0, 0, 0.3), 1),
-    pytest.param(P3, (1/3, 2/3, 0.25), 1, marks=ON_BOUNDARY),
-    pytest.param(P3, (2/3, 1/3, 0.25), 1, marks=ON_BOUNDARY),
-    pytest.param(P3, (F(1, 3), F(2, 3), F(1, 4)), 1, marks=EXACT),
-    pytest.param(P3, (-1e-17, 0, 0), 1, marks=ON_BOUNDARY),                 # off by 10^-17
-    pytest.param(P3, (1 + 1/3, -1/3, 0), 1, marks=ON_BOUNDARY),            # (1/3, 2/3, 0) a whole cell off
+    (P3, (1/3, 2/3, 0.25), 1),
+    (P3, (2/3, 1/3, 0.25), 1),
+    (P3, (F(1, 3), F(2, 3), F(1, 4)), 1),
+    (P3, (-1e-17, 0, 0), 1),                 # off by 10^-17
+    (P3, (1 + 1/3, -1/3, 0), 1),            # (1/3, 2/3, 0) a whole cell off
     (P4MMM, (0, 0, 0), 1),                                                  # 1a
-    pytest.param(P4MMM, (0.5, 0.5, 0.5), 1, marks=ON_BOUNDARY),             # 1d
-    pytest.param(P4MMM, (0, 0.5, 0), 2, marks=ON_BOUNDARY),                 # 2f
-    pytest.param(P4MMM, (0, 0.5, 0.3), 4, marks=ON_BOUNDARY),               # 4i
+    (P4MMM, (0.5, 0.5, 0.5), 1),             # 1d
+    (P4MMM, (0, 0.5, 0), 2),                 # 2f
+    (P4MMM, (0, 0.5, 0.3), 4),               # 4i
     (P4MMM, (0.2, 0, 0), 4),                                                # 4l
     (P4MMM, (0.2, 0.2, 0), 4),                                              # 4j
-    pytest.param(P4MMM, (0.2, 0.5, 0), 4, marks=ON_BOUNDARY),               # 4n
+    (P4MMM, (0.2, 0.5, 0), 4),               # 4n
     (P4MMM, (0.1, 0.2, 0.3), 16),                                           # 16u
 ]
 

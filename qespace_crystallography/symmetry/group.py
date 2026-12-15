@@ -60,9 +60,10 @@ class Group(Generic[T]):
         Adjacency graph of the group. `adjacency[g1]=(str(g2), g3)`, where g2*g1=g3. Uses string representation of the `g2` operation.
     adjacency_matrix: 
     
-    TODO
-    ----
-    [ ] The constructor assumes the generators are unique, i.e. are not repeated
+    Notes
+    -----
+    Repeated generators and the identity are dropped; the rest keep the order given, and
+    the operations are found in an order that depends on it only, the same in every run.
     '''
     _name: str
     _generators: tuple[T]
@@ -76,10 +77,15 @@ class Group(Generic[T]):
         # Name
         self._name = name
 
-        # Capture identity before stripping so type is always available
+        # Capture identity before stripping so type is always available.
+        # Generators keep the order given, without repeats and without the identity,
+        # so the order of the operations is the same in every run.
         identity = generators[0].identity()
-        generators = set(generators) - {identity}
-        self._generators = tuple(generators)
+        unique = []
+        for g in generators:
+            if g != identity and g not in unique:
+                unique.append(g)
+        self._generators = tuple(unique)
 
         # A group must be finite and not too large: check before any table is made
         check_finite = getattr(type(identity), 'check_finite', None)
@@ -262,9 +268,12 @@ class Group(Generic[T]):
         - index_of   : map operation -> index to address rows/cols of the table
         """
         gens_inv = tuple([g.inv() for g in generators])
-        
-        # use Spm as the generating set for BFS
-        steps_bfs = set(generators + gens_inv) - {identity}
+
+        # use S+S^-1 as the generating set for BFS, in a fixed order: generators, then their inverses
+        steps_bfs = []
+        for s in generators + gens_inv:
+            if s != identity and s not in steps_bfs:
+                steps_bfs.append(s)
         steps_adj = set(generators) - {identity}
 
 

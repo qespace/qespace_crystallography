@@ -8,6 +8,7 @@ in fractional coordinates of one cell. Operations compose from right to left,
 import numbers
 import re
 from fractions import Fraction
+from math import gcd
 
 import numpy as np
 
@@ -249,6 +250,28 @@ class SeitzOperation(SymOp):
     def character(self) -> int:
         '''Trace of W.'''
         return self._W[0][0] + self._W[1][1] + self._W[2][2]
+
+    @property
+    def order(self) -> int:
+        '''The order of the operation: the smallest N > 0 with g^N = 1.
+
+        A whole cell counts as no translation (CONV-0006), and time reversal is counted:
+        a 2-fold axis, a 2_1 screw axis and `x, y, z, -1` have the order 2, a 3-fold axis
+        with time reversal 6.
+        '''
+        I = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+        power, n = self, 1
+        while power._W != I:
+            if n == 6:
+                raise ValueError(f'{self.to_string()!r}: W has no finite order of 1, 2, 3, 4 or 6')
+            power, n = power * self, n + 1
+        # power = {I|t}, theta': a pure translation of the order lcm of the denominators of t
+        m = 1
+        for t in power._w:
+            m = m * t.denominator // gcd(m, t.denominator)
+        if power._theta ** m == -1:
+            m *= 2
+        return n * m
 
     ##############################################################################
     # Group operations, exact
