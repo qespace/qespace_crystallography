@@ -661,7 +661,6 @@ def test_conv_0006_reciprocal_vector():
 #########################################################################################
 # Exact moves (ADR-0001, AUDIT.md A15): an exact position moves exactly
 
-@known('A15', 'a position of Fractions is moved in floats')
 def test_operation_on_rational_position_gives_rational():
     '''-y, x-y, z+1/2 on (1/3, 2/3, 1/4): (-2/3, -1/3, 3/4), in the cell (1/3, 2/3, 3/4); by hand.'''
     g = mSymOp.from_string('-y, x-y, z+1/2, -1')
@@ -670,7 +669,6 @@ def test_operation_on_rational_position_gives_rational():
     assert g.transform_position(r, to_UC=True) == (F(1, 3), F(2, 3), F(3, 4))
     assert all(type(x) is Fraction for x in g.transform_position(r))
 
-@known('A15', 'a position of Fractions is moved in floats')
 def test_integer_position_moves_exactly():
     g = mSymOp.from_string('-x+1/4, y+1/2, -z, +1')
     assert g.transform_position((0, 1, np.int64(2))) == (F(1, 4), F(3, 2), F(-2))
@@ -682,17 +680,18 @@ def test_float_position_moves_in_floats():
     assert isinstance(r, np.ndarray) and r.dtype == np.float64
     assert np.allclose(r, (-0.25, -0.15, 0.8), rtol=0, atol=1e-15)
 
-@known('A15', 'a position of Fractions is moved in floats')
 def test_g_inverse_g_is_exact_on_a_position(nio, ia3d1p):
-    '''g^-1 g r = r and g g^-1 r = r exactly, for the 128 operations of NiO and the 192 of Ia-3d1'.'''
+    '''g^-1 g r = r and g g^-1 r = r exactly, modulo a whole cell (w is reduced to [0, 1), CONV-0006),
+    for the 128 operations of NiO and the 192 of Ia-3d1'.'''
     r = (F(1, 3), F(2, 7), F(5, 11))
     _, _, group = nio
     for G in (group, ia3d1p):
         for g in G:
-            assert g.inv().transform_position(g.transform_position(r)) == r
-            assert g.transform_position(g.inv().transform_position(r)) == r
+            assert g.inv().transform_position(g.transform_position(r), to_UC=True) == r
+            assert g.transform_position(g.inv().transform_position(r), to_UC=True) == r
+            d = [x - y for x, y in zip(g.inv().transform_position(g.transform_position(r)), r)]
+            assert all(type(x) is Fraction and x.denominator == 1 for x in d)
 
-@known('A15', 'the images of an exact position come back as floats')
 def test_orbit_of_exact_position_is_exact(nio):
     '''The orbit of (0, 0, 0) in NiO: 32 sites with the 16 centrings; each image W r + w exact.'''
     _, _, group = nio

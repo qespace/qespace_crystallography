@@ -38,7 +38,6 @@ def test_crystal_constructor():
     print(graphite)
 
 
-@pytest.mark.xfail(strict=True, reason='AUDIT.md A15: images of an exact position are moved in floats and read back by their shortest decimal')
 def test_get_atom_index():
     atoms = [ 
         Atom(label='A1', r=[0,0,1/4], m=[0,0,1], s=1/2),
@@ -310,9 +309,6 @@ def test_beside_inversion_centre():
     assert sorted(atom.r_uvw for atom in crystal.atoms_all) == [(F(4, 10000), 0, 0), (F(9996, 10000), 0, 0)]
 
 
-MOVED_IN_FLOATS = known('A15', 'images of an exact position are moved in floats and read back by their shortest '
-                        'decimal, so one site can give two atoms')
-
 # group, cell, position as given, atoms; derived by hand: the orbit is the order of the group over the
 # order of the site symmetry, International Tables, Vol. A, for P-1, P3, P4/mmm and P6_3/mmc
 MULTIPLICITIES = [
@@ -323,9 +319,9 @@ MULTIPLICITIES = [
     (P1BAR, CUBIC, ('1/2', '0', '0.5'), 1),
     (P1BAR, CUBIC, (0.5, 0, 0.5), 1),
     (P1BAR, CUBIC, (1.5, -1, 2), 1),                   # a whole cell off
-    pytest.param(P3, HEX, (F(1, 3), F(2, 3), F(1, 4)), 1, marks=MOVED_IN_FLOATS),
-    pytest.param(P3, HEX, ('1/3', '2/3', '1/4'), 1, marks=MOVED_IN_FLOATS),
-    pytest.param(P3, HEX, ('-2/3', '5/3', '0.25'), 1, marks=MOVED_IN_FLOATS),             # (1/3, 2/3, 1/4) a whole cell off
+    (P3, HEX, (F(1, 3), F(2, 3), F(1, 4)), 1),
+    (P3, HEX, ('1/3', '2/3', '1/4'), 1),
+    (P3, HEX, ('-2/3', '5/3', '0.25'), 1),             # (1/3, 2/3, 1/4) a whole cell off
     (P3, HEX, (0, 0, 0.3), 1),
     (P3, HEX, (0.1, 0.2, 0.3), 3),
     (P3, HEX, (1/3, 2/3, 0.25), 3),                    # floats: 0.3333333333333333, 10^-16 off
@@ -341,11 +337,11 @@ MULTIPLICITIES = [
     (P4MMM, TETRAGONAL, (0.2, 0.2001, 0), 8),          # beside 4j, on the mirror z = 0: 8r
     (P4MMM, TETRAGONAL, (0.1, 0.2, 0.3), 16),          # 16u
     (P4MMM, TETRAGONAL, (0.5, 0.4999, 0.5), 4),        # beside 1d, on the mirrors x = 1/2, z = 1/2
-    pytest.param(P63MMC, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2, marks=MOVED_IN_FLOATS),     # 2c
-    pytest.param(P63MMC, HEX, (0.33333, 0.66667, 0.25), 12, marks=MOVED_IN_FLOATS),       # 12j
-    pytest.param(MN3SN, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2, marks=MOVED_IN_FLOATS),
+    (P63MMC, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2),     # 2c
+    (P63MMC, HEX, (0.33333, 0.66667, 0.25), 6),        # 6h: x + y = 1 exactly, on the mirror -y, -x, z
+    (MN3SN, HEX, (F(1, 3), F(2, 3), F(1, 4)), 2),
     (MN3SN, HEX, (0.33333, 0.66667, 0.25), 4),
-    pytest.param(MN3SN, HEX, (0.333332, 0.666666, 0.25), 2, marks=MOVED_IN_FLOATS),
+    (MN3SN, HEX, (0.333332, 0.666666, 0.25), 2),
 ]
 
 @pytest.mark.parametrize('generators, cell, r, atoms', MULTIPLICITIES)
@@ -357,7 +353,6 @@ def test_multiplicities(generators, cell, r, atoms):
         assert len(crystal.MSG.get_point_symmetry(atom.r_uvw)) * atoms == crystal.MSG.order
 
 
-@known('A15', 'the atoms of a crystal are moved in floats')
 def test_atoms_of_a_crystal_are_exact():
     '''(1/3, 2/3, 1/4) in P6_3/mmc: the two atoms of 2c, exactly.'''
     crystal, _ = build(HEX, P63MMC, [Atom(label='Sn', r=(F(1, 3), F(2, 3), F(1, 4)))])
@@ -381,14 +376,13 @@ def test_published_coordinates_read_back(oxygen):
 SN_EXACT = (F(1, 3), F(2, 3), F(1, 4))
 SN_PRINTED = (0.33333, 0.66667, 0.25)
 
-@MOVED_IN_FLOATS
 @pytest.mark.parametrize('generators', [MN3SN, P63MMC])
 def test_r_sn_exact_no_warning(generators):
     crystal, messages = build(HEX, generators, [Atom(label='Sn', r=SN_EXACT)])
     assert len(crystal.atoms_all) == 2
     assert messages == []
 
-@pytest.mark.parametrize('generators, atoms', [(MN3SN, 4), pytest.param(P63MMC, 12, marks=MOVED_IN_FLOATS)])
+@pytest.mark.parametrize('generators, atoms', [(MN3SN, 4), (P63MMC, 6)])
 def test_r_sn_printed_count(generators, atoms):
     crystal, _ = build(HEX, generators, [Atom(label='Sn', r=SN_PRINTED)])
     assert len(crystal.atoms_all) == atoms
@@ -418,7 +412,6 @@ def test_r_sn_printed_warns_mn3sn():
     assert len(close(messages)) == 1
     assert f'{a * e:.3g} Å' in close(messages)[0]
 
-@known('A14, A16', 'the coordinates are rounded to 1/3, 2/3')
 def test_r_sn_on_the_line_no_warning():
     '''(0.333332, 0.666666, 1/4) lies on the line (2y, y, 1/4) of MN3SN exactly: 2 atoms, no warning.'''
     crystal, messages = build(HEX, MN3SN, [Atom(label='Sn', r=(0.333332, 0.666666, 0.25))])

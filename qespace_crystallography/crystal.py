@@ -183,6 +183,9 @@ class Crystal(Lattice):
     # TODO atom that lives in a crystal has to have its symmetry operations saved
     def transform_atom(self, g: 'mSymOp', a: 'Atom') -> 'Atom':
         '''Transform atom `a` living in a crystal `self` by a symmetry operation `g`.
+
+        The position moves exactly, W r + w in `Fraction`s reduced to [0, 1) (ADR-0001); the
+        moment m_xyz as in CONV-0006, in floats.
         
         Notes
         -----
@@ -190,7 +193,7 @@ class Crystal(Lattice):
         atom_new = deepcopy(a)
 
         atom_new._gen_symop = g
-        atom_new.r = g.transform_position(a.r, to_UC=True)
+        atom_new.r = g.transform_position(a.r_uvw, to_UC=True)        # exact, ADR-0001
         atom_new.m = self.uvw2xyz(g.transform_axial_vec(self.xyz2uvw(a.m)))
         # aotm_new.gtensor = self.g.matrix @ atom.gtensor @ self.g.inv().matrix
 

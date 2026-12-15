@@ -75,7 +75,6 @@ The physics conventions are CONVs in `decisions/conventions/`, the design decisi
 | ADR-0002 | The basis of a vector is explicit in its name |
 | ADR-0003 | A lattice is fixed once it is made |
 
-Where the code doesn't follow them yet: `AUDIT.md` (A15).
 
 Design of the code that no ADR records yet:
 
@@ -85,6 +84,9 @@ Design of the code that no ADR records yet:
   fractions and text exactly, a float by its shortest decimal (`repr`, or for a numpy float the shortest
   decimal of its own type), without a limit on the denominator. `Atom.r_uvw` returns them, `Atom.r` the
   same as floats. Atoms are equal and hashed by their exact position.
+- An exact position moves exactly: `mSymOp.transform_position` gives a tuple of `Fraction`s for a position
+  of integers or `Fraction`s, a float array otherwise, and `Crystal` moves `r_uvw`. `MSG.get_orbit` and
+  `get_point_symmetry` compare exact positions exactly; `get_orbit` returns its positions as floats.
 
 ## Numerical tolerances (`config.py`)
 
