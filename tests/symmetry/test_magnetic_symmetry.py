@@ -11,6 +11,7 @@ import numpy as np
 from fractions import Fraction
 import pytest
 
+from qespace_crystallography import config
 from qespace_crystallography.symmetry.magnetic_symmetry import mSymOp, MSG
 
 from qespace_crystallography.lattice import Lattice
@@ -655,6 +656,61 @@ def test_conv_0006_reciprocal_vector():
     W = mSymOp.from_string('-y, x-y, z, +1').matrix
     assert np.allclose(np.linalg.inv(W).T @ (1, 0, 0), (-1, 1, 0))
     assert np.array_equal(W @ (1, 0, 0), (0, 1, 0))
+
+
+#########################################################################################
+# Exact moves (ADR-0001, AUDIT.md A15): an exact position moves exactly
+
+@known('A15', 'a position of Fractions is moved in floats')
+def test_operation_on_rational_position_gives_rational():
+    '''-y, x-y, z+1/2 on (1/3, 2/3, 1/4): (-2/3, -1/3, 3/4), in the cell (1/3, 2/3, 3/4); by hand.'''
+    g = mSymOp.from_string('-y, x-y, z+1/2, -1')
+    r = (F(1, 3), F(2, 3), F(1, 4))
+    assert g.transform_position(r) == (F(-2, 3), F(-1, 3), F(3, 4))
+    assert g.transform_position(r, to_UC=True) == (F(1, 3), F(2, 3), F(3, 4))
+    assert all(type(x) is Fraction for x in g.transform_position(r))
+
+@known('A15', 'a position of Fractions is moved in floats')
+def test_integer_position_moves_exactly():
+    g = mSymOp.from_string('-x+1/4, y+1/2, -z, +1')
+    assert g.transform_position((0, 1, np.int64(2))) == (F(1, 4), F(3, 2), F(-2))
+    assert g.transform_position((0, 1, np.int64(2)), to_UC=True) == (F(1, 4), F(1, 2), F(0))
+
+def test_float_position_moves_in_floats():
+    g = mSymOp.from_string('-y, x-y, z+1/2, -1')
+    r = g.transform_position(np.array([0.1, 0.25, 0.3]))
+    assert isinstance(r, np.ndarray) and r.dtype == np.float64
+    assert np.allclose(r, (-0.25, -0.15, 0.8), rtol=0, atol=1e-15)
+
+@known('A15', 'a position of Fractions is moved in floats')
+def test_g_inverse_g_is_exact_on_a_position(nio, ia3d1p):
+    '''g^-1 g r = r and g g^-1 r = r exactly, for the 128 operations of NiO and the 192 of Ia-3d1'.'''
+    r = (F(1, 3), F(2, 7), F(5, 11))
+    _, _, group = nio
+    for G in (group, ia3d1p):
+        for g in G:
+            assert g.inv().transform_position(g.transform_position(r)) == r
+            assert g.transform_position(g.inv().transform_position(r)) == r
+
+@known('A15', 'the images of an exact position come back as floats')
+def test_orbit_of_exact_position_is_exact(nio):
+    '''The orbit of (0, 0, 0) in NiO: 32 sites with the 16 centrings; each image W r + w exact.'''
+    _, _, group = nio
+    images = {g.transform_position((0, 0, 0), to_UC=True) for g in group}
+    assert len(images) == 32
+    assert all(type(x) is Fraction for image in images for x in image)
+
+
+#########################################################################################
+# Every precision from config, read at call time (AUDIT.md A45)
+
+@known('A45', 'the largest order of a group is MAX_GROUP_ORDER in group.py')
+def test_largest_group_order_from_config():
+    with config.override_tolerances(max_group_order=8):
+        with pytest.raises(ValueError, match='more than 8'):
+            MSG.from_strings(P4MMM)                     # order 16
+    assert MSG.from_strings(P4MMM).order == 16
+    assert config.Tolerances().max_group_order == 1024
 
 
 if __name__ == "__main__":
