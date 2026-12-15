@@ -131,6 +131,7 @@ tests/
 ├── databases/                 # test_database.py, test_implement_txt.py
 ├── symmetry/
 │   ├── __init__.py            # `make_perm_symop(n)` factory and generator fixtures
+│   ├── _references.py         # NiO and GdMn2O5: operations of Perez-Mato et al. (2015), NiO by brute force
 │   ├── test_group.py          # Group axioms, Cayley graph, symmetrize
 │   ├── test_magnetic_symmetry.py
 │   └── test_crystall_space_group.py

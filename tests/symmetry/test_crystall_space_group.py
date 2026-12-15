@@ -4,12 +4,54 @@ Objects to cover:
 - `cSymOp`
 - `SG`
 """
+import re
+from fractions import Fraction
+
 import numpy as np
 import pytest
 
 from qespace_crystallography.symmetry.crystall_space_group import cSymOp, SG
+from qespace_crystallography.symmetry.magnetic_symmetry import mSymOp
 
 from ..helpers import assert_no_numpy_scalar_repr
+
+
+#########################################################################################
+# Reading an operation: the same reader and rule as for magnetic operations (A23, A43, A25)
+
+F = Fraction
+I3 = np.eye(3, dtype=int)
+
+def known(audit_id, why, **kwargs):
+    return pytest.mark.xfail(strict=True, reason=f'AUDIT.md {audit_id}: {why}', **kwargs)
+
+@pytest.mark.parametrize('text, W, w', [
+    ('x, y, z', I3, (0, 0, 0)),
+    pytest.param('1/2+x, y, z', I3, (F(1, 2), 0, 0), marks=known('A23', 'a leading translation is lost')),
+    pytest.param('1/2-x, y, z', np.diag([-1, 1, 1]), (F(1, 2), 0, 0), marks=known('A23', 'IndexError')),
+    pytest.param('x-1/2, y, z', I3, (F(1, 2), 0, 0), marks=known('A43', 'not reduced to one cell')),
+    pytest.param('x+3/2, y, z', I3, (F(1, 2), 0, 0), marks=known('A43', 'not reduced to one cell')),
+    pytest.param('x+1/12, y, z', I3, (F(1, 12), 0, 0), marks=known('A25', 'denominators above 6')),
+    ('-y, x-y, z+1/3', [[0, -1, 0], [1, -1, 0], [0, 0, 1]], (0, 0, F(1, 3))),
+])
+def test_read_operation(text, W, w):
+    g = cSymOp.from_string(text)
+    assert np.array_equal(g.matrix, W)
+    assert np.array_equal(g.translation, [float(x) for x in w])
+
+@pytest.mark.parametrize('text', [
+    pytest.param(text, marks=known('A23', 'refused without naming the string, or accepted'))
+    for text in ['x, y, z, +1', ', y, z', 'x, y', 'x, x, z']] + ['x, y, w'])
+def test_refuse_operation(text):
+    with pytest.raises(ValueError, match=re.escape(repr(text))):
+        cSymOp.from_string(text)
+
+@pytest.mark.parametrize('text', ['x+3/2, -y, z-1/4', '-x+y, -x, -z+5/6', 'z, x, y'])
+def test_same_rule_as_magnetic(text):
+    expected = mSymOp.from_string(text + ', +1').to_string()
+    if 'x+3/2' in text:
+        pytest.xfail('AUDIT.md A43: not reduced to one cell')   # checked strictly in test_read_operation
+    assert cSymOp.from_string(text).to_string() + ', +1' == expected
 
 
 #########################################################################################

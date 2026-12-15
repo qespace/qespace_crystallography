@@ -2,13 +2,17 @@
 r"""Tests lattice math
 
 """
+import logging
+
 import numpy as np
 from fractions import Fraction
 import pytest
 
 from qespace_crystallography import Crystal, MSG, Atom
+from qespace_crystallography import config, mSymOp
 
 from .helpers import assert_no_numpy_scalar_repr
+from .symmetry._references import NIO_CENTRINGS, NIO_ROWS, nio_reference
 
 
 
@@ -60,6 +64,122 @@ def test_get_atom_index():
 def test_constructor_validators():
     # 1. Magnetic moment should obey MSG
     pass
+
+#########################################################################################
+# CONV-0006: moments where the group meets the lattice
+
+def known(audit_id, why, **kwargs):
+    return pytest.mark.xfail(strict=True, reason=f'AUDIT.md {audit_id}: {why}', **kwargs)
+
+def atom_at(crystal, r_uvw):
+    '''The one atom of `crystal` at `r_uvw`, modulo a whole cell.'''
+    found = [atom for atom in crystal.atoms_all
+             if np.allclose((atom.r - r_uvw + 0.5) % 1 - 0.5, 0, atol=1e-9)]
+    assert len(found) == 1, (r_uvw, found)
+    return found[0]
+
+HEXAGONAL = (3.0, 3.0, 5.0, 90, 90, 120)                          # Å, degrees; invented
+P6_PRIMED = ['-y, x-y, z, +1', '-x, -y, z, -1', 'x, y, -z, -1']   # 6'/m', order 12
+
+def test_conv_0006_moments_hexagonal():
+    '''m' = theta det(R) R m, R = A W A^-1, at each image W r + w; |m| the same on every site.'''
+    group = MSG.from_xyz_strings(P6_PRIMED)
+    r_uvw, m_xyz = np.array([0.1, 0.25, 0.3]), np.array([1.0, 0.5, 0.7])
+    crystal = Crystal(HEXAGONAL, MSG=group, atoms=[Atom(label='Fe', r=r_uvw, m=m_xyz, s=1)])
+    A = crystal.A
+
+    assert len(crystal.atoms_all) == 12
+    for g in group:
+        R = A @ g.matrix @ np.linalg.inv(A)
+        atom = atom_at(crystal, g.matrix @ r_uvw + g.translation)
+        assert np.allclose(atom.m, g.time_reversal * np.linalg.det(R) * R @ m_xyz)
+        assert np.isclose(np.linalg.norm(atom.m), np.linalg.norm(m_xyz))
+
+
+def test_nio_atoms_and_moments():
+    '''AUDIT.md R-MSG: 32 Ni, all +-(1, 1, -2) with the sign of cos(2 pi k.r); reference derived by brute force.'''
+    sites, _ = nio_reference()
+    group = MSG.from_xyz_strings([NIO_ROWS[1], NIO_ROWS[2], NIO_ROWS[4]] + NIO_CENTRINGS)   # Perez-Mato et al. (2015)
+    cubic = (8.0, 8.0, 8.0, 90, 90, 90)          # Å, degrees; any cubic cell, the length doesn't enter
+    crystal = Crystal(cubic, MSG=group, atoms=[Atom(label='Ni', r=(0, 0, 0), m=(1, 1, -2), s=1)])
+
+    assert len(crystal.atoms_magnetic) == len(sites) == 32
+    for r_uvw, m_xyz in sites.items():
+        assert np.array_equal(atom_at(crystal, np.array(r_uvw, dtype=float)).m, m_xyz)
+
+
+@pytest.mark.skip(reason='R-MSG data missing, AUDIT.md A13: the atomic positions of GdMn2O5 (ICSD 97046) '
+                         'are not in this repository; its group is tested in test_magnetic_symmetry.py')
+def test_gdmn2o5_atoms():
+    '''24 magnetic atoms on sites of 4, 4, 8, 4, 4, with the moments of Table 2 of Perez-Mato et al. (2015);
+    a z component on the first Gd site gives the warning of A24.'''
+
+
+DOUBLED = ['x+1/2, y, z, -1', '-x, -y, -z, +1']     # a cell doubled along a, written out in test_magnetic_symmetry
+
+def test_anti_translation_moments():
+    '''The anti-translation reverses the moment, inversion keeps it.'''
+    crystal = Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_xyz_strings(DOUBLED),
+                      atoms=[Atom(label='Fe', r=(0, 0, 0), m=(1, 2, 3), s=1)])
+    assert len(crystal.atoms_all) == 2
+    assert np.array_equal(atom_at(crystal, (0, 0, 0)).m, (1, 2, 3))
+    assert np.array_equal(atom_at(crystal, (0.5, 0, 0)).m, (-1, -2, -3))
+
+
+@pytest.mark.parametrize('generators, r_uvw, m_xyz', [
+    (['x, y, -z, +1'], (0.1, 0.2, 0), (1, 0, 1)),              # a mirror normal to z allows only (0, 0, m)
+    (DOUBLED, (0.25, 0, 0), (1, 0, 0)),                        # -x+1/2, -y, -z, -1 forbids every moment
+])
+def test_forbidden_moment_warns(caplog, generators, r_uvw, m_xyz):
+    '''A24 stays a warning for now (maintainer, 2026-12-15).'''
+    with caplog.at_level(logging.WARNING, logger='Symmetry'):
+        Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_xyz_strings(generators),
+                atoms=[Atom(label='Fe', r=r_uvw, m=m_xyz, s=1)])
+    assert any('does not respect symmetry' in record.getMessage() for record in caplog.records)
+
+
+#########################################################################################
+# A symmetry must fit the lattice (A22): W^T G W = G within `tolerances.geometric`
+
+def cell_a_apb_c(a, b, c):
+    '''Lengths and angles of the cell (a, a+b, c) of an orthorhombic lattice a, b, c.'''
+    return (a, np.hypot(a, b), c, 90, 90, np.degrees(np.arccos(a / np.hypot(a, b))))
+
+FITS = [
+    ((3, 3, 5, 90, 90, 120), ['x-y, x, z, +1', '-x, -y, -z, +1']),             # hexagonal, 6/m
+    ((5, 5, 5, 70, 70, 70), ['z, x, y, +1', '-x, -y, -z, +1']),                # rhombohedral, -3
+    ((4, 5, 6, 90, 100, 90), ['-x, y, -z, +1', '-x, -y, -z, +1']),             # monoclinic, 2/m along b
+    pytest.param(cell_a_apb_c(4, 5, 6), ['-x-2y, y, z, +1'],                    # the mirror normal to a
+                 marks=known('A34', 'entries above 1 are refused')),
+]
+
+@pytest.mark.parametrize('cell, generators', FITS)
+def test_symmetry_that_fits_is_accepted(cell, generators):
+    group = MSG.from_xyz_strings(generators)
+    m_xyz = np.array([0.3, -0.4, 1.2])
+    crystal = Crystal(cell, MSG=group, atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=m_xyz, s=1)])
+    assert len(crystal.atoms_all) == group.order
+    for atom in crystal.atoms_all:
+        assert np.isclose(np.linalg.norm(atom.m), np.linalg.norm(m_xyz))
+
+@known('A22', 'accepted, and the moments change length')
+def test_four_fold_axis_in_orthorhombic_cell_refused():
+    with pytest.raises(ValueError, match='lattice'):
+        Crystal((4, 5, 6, 90, 90, 90), MSG=MSG.from_xyz_strings(['-y, x, z, +1']),
+                atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=(1, 0, 0), s=1)])
+
+@pytest.mark.parametrize('factor', [0.1, pytest.param(10, marks=known('A22', 'accepted'))])
+def test_four_fold_axis_on_each_side_of_the_tolerance(factor):
+    '''b = a (1 + delta): a relative difference well below the tolerance is accepted, well above it refused.'''
+    a = 4.0
+    cell = (a, a * (1 + factor * config.tolerances.geometric), 6, 90, 90, 90)
+    build = lambda: Crystal(cell, MSG=MSG.from_xyz_strings(['-y, x, z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3))])
+    if factor < 1:
+        build()
+    else:
+        with pytest.raises(ValueError, match='lattice'):
+            build()
+
 
 #########################################################################################
 # numpy 1/2 compatibility: scalar reprs changed to `np.float64(1.0)`
