@@ -39,6 +39,10 @@ These settle the `OPEN:` item of ADR-0001.
 
 - **Reading:** a position is kept as written: text and fractions exactly, a float by
   its shortest decimal, so 0.33333 is 33333/100000. The limit on denominators goes.
+  Changed after commit 5 (maintainer, 2026-12-15): a float that is bit for bit the
+  float of p/q, with q up to `config.tolerances.max_denominator` (default 48), is read
+  as p/q, so the float 1/3 is 1/3; 0 turns this off. Printed decimals, such as
+  0.33333, and floats close only by arithmetic, such as 1 - 2/3, stay as written.
 - **Special positions:** a position is never moved by itself. If it lies within a
   distance of a special position, the crystal warns, naming the atom, the special
   position and the distance in Å, measured with the metric. The distance is a
@@ -69,6 +73,9 @@ Each one green on its own; known errors first as strict `xfail` with their ID.
    atoms of a crystal in exact arithmetic for exact positions.
 4. `feat: warn about special positions and close atoms`: both distances in `config`.
 5. `refactor: take every precision from config`: A45.
+6. `feat: recognise floats of small fractions`: the change of the reading rule
+   above, and two missing tests (close atoms through a farther periodic image, the
+   moment threshold read from `config`).
 
 Commits 2 and 3 carry a `BREAKING CHANGE:` footer, with the number of atoms that
 changes and by how much positions move.

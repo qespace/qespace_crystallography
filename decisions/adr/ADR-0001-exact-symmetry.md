@@ -47,7 +47,8 @@ Option 1 (maintainer, 2026-12-13).
   exact arithmetic. In the cell of CONV-0006 nothing is lost: r and r + T
   carry the same moment. Where the cell itself matters, as for a neighbour or
   a bond, its integers are kept beside the position.
-- Denominators have no limit and no list of allowed values.
+- Denominators have no limit and no list of allowed values. A limit applies only
+  to recognising a float, below.
 - Exact values can be read back as exact values, after a transformation too.
 - Recognising a special position is a step of its own, apart from the
   arithmetic. It never changes a position without saying so.
@@ -63,6 +64,12 @@ until they are implemented and tested (maintainer, 2026-12-14). Known so far:
 | shortest decimal of the float | 617/5000 | 3333333333333333/10¹⁶ | 3333/10000 | 1/2500 |
 | nearest, denominator ≤ 1000 (now) | 106/859 | 1/3 | 1/3 | 0 |
 | nearest, denominator ≤ 10⁶ | 617/5000 | 1/3 | 3333/10000 | 1/2500 |
+| the float of p/q, q ≤ 48, bit for bit; else shortest decimal | 617/5000 | 1/3 | 3333/10000 | 1/2500 |
+
+The last row is the rule chosen for the implementation (maintainer, 2026-12-15),
+with the limit in `config`. It recognises only a float typed as a fraction, such
+as 1/3; a printed decimal, or a float close to 1/3 only by arithmetic, such as
+1 − 2/3, is kept as written, and the crystal warns near a special position.
 
 - A limit is a patch for the cases found, not a rule: any limit fails for
   some input.
