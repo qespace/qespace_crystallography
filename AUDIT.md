@@ -139,6 +139,9 @@ error, later), R2 (graphics).
   Two cubic cells agree (110, 18).
 - Likely cause: the range of cells comes from dmax/a, dmax/b, dmax/c instead of
   the spacing of the planes, and is one cell shorter on the positive side.
+- At `d8b0b54`: 61 bonds and 64 by a direct count; the 63 entries include each
+  atom as its own neighbour at 0 Å, since `dmin` defaults to −1. Distances are
+  float32; the docstring names fields `i`, `j`, the array `id1`, `id2`.
 - Fix: the range from the plane spacings; the direct count is the test.
 
 **A1. Magnetic atoms aren't first, against the docs.** *medium*
