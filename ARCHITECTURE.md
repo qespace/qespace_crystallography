@@ -99,8 +99,12 @@ never as a default argument, so `config.tolerances.numeric = ...` and `override_
 the two reflections of an orientation, the distance from the scattering plane, or two sites given as
 floats in `MSG.get_point_symmetry` and `MSG.get_orbit` (modulo a whole cell, per fractional coordinate;
 sites given as fractions are compared exactly), and whether the symmetry of a `Crystal` fits its lattice
-(each entry of WᵀGW − G relative to √(G_ii G_jj), for each generator, CONV-0006); other existing `np.allclose`
-calls do not use it yet.
+(each entry of WᵀGW − G relative to √(G_ii G_jj), for each generator, CONV-0006), for an atom looked up
+by a float position in `Crystal.get_magatom_id`, and for the check that equivalent atoms carry the moments
+the group asks for (`Group.symmetrize`, each component relative to the largest).
+`config.tolerances.moment` (10⁻¹⁰ μ_B) is the size of a moment that counts as zero (`Atom.is_mag`), and
+`config.tolerances.max_group_order` (1024) the largest group (`Group.check_order`). No precision or limit
+is kept anywhere else.
 `config.tolerances.special_position` (10⁻³ Å) and `config.tolerances.min_distance` (0.5 Å) are distances
 in Å, read when a `Crystal` is made: it warns once about the atoms given within the first of a special
 position, and once about the pairs of atoms closer than the second, periodic images included. Both
@@ -116,7 +120,7 @@ distance. Coordinates the intersection fixes stay exact; the free ones are float
 `Group[T]` is generic and works with any `SymOp` subclass.
 Before any table is made, the generators are checked: for operations {W|w} the W must form a finite
 group (at most 48, each of order 1, 2, 3, 4 or 6; `SeitzOperation.check_finite`), and the group may have
-at most `MAX_GROUP_ORDER` (1024) operations (`Group.check_order`), so an infinite or very large group is
+at most `config.tolerances.max_group_order` (1024) operations (`Group.check_order`), so an infinite or very large group is
 refused within milliseconds. W may have any integer entries and w any denominator (ADR-0001).
 
 Construction uses **Cayley-graph BFS**: generates all elements, full multiplication table,

@@ -11,6 +11,7 @@ import numpy as np
 # if TYPE_CHECKING:
 #     from .magnetic_symmetry import MSG
 # Internal
+from . import config
 from .databases import atom_data, color_data
 from .utils.arrays import ensure_shape
 
@@ -228,8 +229,9 @@ class Atom:
 
     @property
     def is_mag(self) -> bool:
-        '''Is the atom magnetic? Based on the spin and magnetic moment vector.'''
-        return (np.linalg.norm(self.m) > 1e-10) and (self._s != 0)
+        '''Is the atom magnetic? A spin other than 0, and a moment larger than
+        `config.tolerances.moment` (μ_B), read at call time.'''
+        return bool(np.linalg.norm(self.m) > config.tolerances.moment) and (self._s != 0)
 
     ##############################################################################################################
     def __hash__(self) -> int:

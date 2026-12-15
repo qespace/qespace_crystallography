@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 from . import config
 from .lattice import Lattice
+from .symmetry.magnetic_symmetry import _as_position, _same_site
 
 import logging
 logger = logging.getLogger('Crystal')
@@ -308,17 +309,19 @@ class Crystal(Lattice):
         
         Parameters
         ----------
-        position: array_like
-            Position of atom in the unit cell in crystal coordinates.
+        position: (3,) array_like
+            Position in fractional (uvw) coordinates. Given as integers or `Fraction`s, it is
+            compared exactly with `Atom.r_uvw`; given as floats, within
+            `config.tolerances.geometric` in each coordinate, read at call time.
 
         Raises
         ------
         LookupError
             If there is no atom, or more than one atom found at the `position`
         '''
-        position = np.array(position, dtype=self.atoms_magnetic[0].r.dtype)
+        r, exact = _as_position(position)
         candidates = [atom._sw_id for atom in self.atoms_magnetic
-                      if np.allclose(position % 1, atom.r)]
+                      if _same_site(atom.r_uvw if exact else atom.r, r, exact)]
         
         if not len(candidates) == 1:
             raise LookupError(f'No atom around {position!r} within the accuracy')

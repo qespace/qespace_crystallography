@@ -71,7 +71,6 @@ def test_atoms_at_the_same_exact_position_are_equal():
 #########################################################################################
 # Every precision from config, read at call time (AUDIT.md A45)
 
-@known('A45', 'the zero of a moment is hard-coded as 1e-10')
 def test_zero_moment_from_config():
     atom = Atom(r=(0, 0, 0), m=(0, 0, 1e-6), s=1)
     assert atom.is_mag

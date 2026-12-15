@@ -12,12 +12,12 @@ import numpy as np
 from collections import deque, defaultdict
 from typing import Any, Callable, Dict, Generic, List, Tuple, TypeVar
 
+from .. import config
+
 T = TypeVar('T', bound='SymOp')     # Holder for descendadts of SymOp
 A = TypeVar('A')                    # Holder for arbitrary objects to be symmetrized
 
 logger = logging.getLogger('Symmetry')
-
-MAX_GROUP_ORDER = 1024
 
 class SymOp(ABC):
     '''Abstract class of symmetry operations as members of the crystallographic (SG) and magnetic space groups (MSG).
@@ -201,7 +201,10 @@ class Group(Generic[T]):
                     field_averaged = np.average(field_eq, axis=0)
                     field_unique   = getattr(obj_unique, check_field)
 
-                    if not np.allclose(field_unique, field_averaged):
+                    # relative to the largest component, within `tolerances.geometric`, read now
+                    deviation = np.max(np.abs(np.asarray(field_unique, dtype=float) - field_averaged))
+                    scale = np.max(np.abs(np.asarray(field_eq, dtype=float)))
+                    if deviation > config.tolerances.geometric * scale:
                         msg  = f'Object property {check_field!r} does not respect symmetry:\n\t{obj_unique}\n'
                         msg += f'\tStored value     : {field_unique}\n'
                         msg += f'\tSymmetrized value: {field_averaged}\n'
@@ -214,7 +217,7 @@ class Group(Generic[T]):
 
     @staticmethod
     def check_order(generators: tuple[T], identity: T) -> int:
-        '''Count the operations the `generators` give, and stop above `MAX_GROUP_ORDER`.
+        '''Count the operations the `generators` give, and stop above `config.tolerances.max_group_order`.
 
         Multiplies each operation found by each generator until nothing new comes; no table is
         made, so a large or infinite group is refused quickly.
@@ -227,8 +230,10 @@ class Group(Generic[T]):
         Raises
         ------
         ValueError
-            If the generators give more than `MAX_GROUP_ORDER` operations.
+            If the generators give more than `config.tolerances.max_group_order` operations,
+            read at call time.
         '''
+        largest = config.tolerances.max_group_order
         found = {identity}
         frontier = [identity]
         while frontier:
@@ -239,9 +244,9 @@ class Group(Generic[T]):
                     if y not in found:
                         found.add(y)
                         new.append(y)
-                        if len(found) > MAX_GROUP_ORDER:
-                            raise ValueError(f'The generators {list(generators)} give more than {MAX_GROUP_ORDER} '
-                                             'operations. A translation with a large denominator, such as '
+                        if len(found) > largest:
+                            raise ValueError(f'The generators {list(generators)} give more than {largest} '
+                                             'operations (config.tolerances.max_group_order). A translation with a large denominator, such as '
                                              '0.3333 = 3333/10000, gives as many operations as its denominator.')
             frontier = new
         return len(found)
@@ -308,8 +313,9 @@ class Group(Generic[T]):
             mult_table[(y, y)] = y*y
 
         while q:
-            if len(operations) > MAX_GROUP_ORDER:
-                raise ValueError("Group appears larger than max_size (possible infinite subgroup).")
+            if len(operations) > config.tolerances.max_group_order:
+                raise ValueError(f'The group has more than {config.tolerances.max_group_order} operations '
+                                 '(config.tolerances.max_group_order).')
 
             x = q.popleft()
             for s in steps_bfs:

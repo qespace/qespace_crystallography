@@ -32,6 +32,14 @@ Numerical tolerances
     close, periodic images included. Default 0.5 Å (maintainer, 2026-12-15):
     shorter than any bond in a solid (O-H, the shortest, is about 0.96 Å), far
     longer than the pairs a misread special position makes.
+`tolerances.moment`
+    Size of a magnetic moment in μ_B at or below which it counts as zero, so
+    that an atom with it isn't magnetic (`Atom.is_mag`). Default 1e-10 μ_B.
+`tolerances.max_group_order`
+    The largest number of operations a group may have; generators that give
+    more are refused before a table is made. Default 1024: the largest
+    crystallographic point group has 48 operations, times the translations of
+    a supercell.
 
 Functions read the tolerances at call time, so changes apply immediately::
 
@@ -52,6 +60,8 @@ class Tolerances:
     geometric: float = 1e-5
     special_position: float = 1e-3      # Å
     min_distance: float = 0.5           # Å
+    moment: float = 1e-10               # μ_B
+    max_group_order: int = 1024
 
 
 tolerances = Tolerances()

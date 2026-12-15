@@ -703,7 +703,6 @@ def test_orbit_of_exact_position_is_exact(nio):
 #########################################################################################
 # Every precision from config, read at call time (AUDIT.md A45)
 
-@known('A45', 'the largest order of a group is MAX_GROUP_ORDER in group.py')
 def test_largest_group_order_from_config():
     with config.override_tolerances(max_group_order=8):
         with pytest.raises(ValueError, match='more than 8'):

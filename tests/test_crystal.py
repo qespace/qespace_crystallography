@@ -496,7 +496,6 @@ def test_atoms_far_apart_no_warning():
 #########################################################################################
 # Every precision from config, read at call time (AUDIT.md A45)
 
-@known('A45', 'an atom is looked up with np.allclose and numpy\'s default tolerances')
 def test_atom_lookup_within_the_geometric_tolerance():
     crystal = Crystal(TETRAGONAL, MSG=MSG.from_strings(P1), atoms=[Atom(label='Fe', r=(0, 0.5, 0.25), m=(0, 0, 1), s=1)])
     assert crystal.get_magatom_id((1 - 1e-9, 0.5, 0.25)) == 0           # a whole cell off
@@ -506,7 +505,6 @@ def test_atom_lookup_within_the_geometric_tolerance():
         assert crystal.get_magatom_id((1e-4, 0.5, 0.25)) == 0
     assert crystal.get_magatom_id((F(1), F(1, 2), F(1, 4))) == 0
 
-@known('A45', 'the moments are compared with np.allclose and numpy\'s default tolerances')
 def test_moment_check_within_the_geometric_tolerance(caplog):
     '''On the mirror z = 0 only (0, 0, m) is allowed; (1e-4, 0, 1) is off by 1e-4 relative to |m|.'''
     def warned():
