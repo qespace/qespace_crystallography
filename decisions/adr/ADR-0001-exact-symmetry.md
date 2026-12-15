@@ -1,7 +1,7 @@
 ---
 id: ADR-0001
 title: Exact arithmetic for symmetry
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 date: 2026-12-15
 supersedes:
 superseded_by:

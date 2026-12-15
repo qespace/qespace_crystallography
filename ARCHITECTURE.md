@@ -61,7 +61,7 @@ for the sample frame. `abc2xyz` only reads published moments.
 ## Conventions and design decisions
 
 The physics conventions are CONVs in `decisions/conventions/`, the design decisions ADRs in
-`decisions/adr/`. The CONVs and ADR-0003 are accepted, ADR-0001 and ADR-0002 are drafts.
+`decisions/adr/`. The CONVs, ADR-0001 and ADR-0003 are accepted, ADR-0002 is a draft.
 
 | Record | Content |
 |---|---|
