@@ -16,14 +16,33 @@ from .databases import atom_data, color_data
 from .utils.arrays import ensure_shape
 
 
+def _small_fraction(x):
+    '''p/q if the float `x` is bit for bit the float of p/q in its own type, with the smallest
+    q <= `config.tolerances.max_denominator`, read now; else None.'''
+    largest = int(config.tolerances.max_denominator)
+    kind = type(x) if isinstance(x, np.floating) else float
+    value = kind(x)
+    if largest < 1 or not np.isfinite(value):
+        return None
+    exact = Fraction(*value.as_integer_ratio())
+    with np.errstate(all='ignore'):
+        for q in range(1, largest + 1):
+            p = round(exact * q)
+            if kind(p) / kind(q) == value:
+                return Fraction(p, q)
+    return None
+
+
 def _to_fraction(x) -> Fraction:
     '''The number `x` exactly, as it is written (ADR-0001).
 
     Integers, `Fraction`s and `Decimal`s are kept exactly; text, such as '0.3333' or
-    '1/3', is read exactly; a float is read by its shortest decimal, the shortest text
-    that gives the same float back: 0.33333 is 33333/100000, the float 1/3 is
-    0.3333333333333333. A numpy float is read by the shortest decimal of its own type,
-    so `np.float32(0.1)` is 1/10. No limit on the denominator.
+    '1/3', is read exactly. A float that is bit for bit the float of a fraction p/q in
+    its own type, with q up to `config.tolerances.max_denominator` (default 48, read
+    now), is read as p/q: the float 1/3 is 1/3, `np.float32(1/3)` too. Any other float
+    is read by its shortest decimal, the shortest text that gives the same float back
+    in its own type: 0.33333 is 33333/100000, 1 - 2/3 is 0.33333333333333337, and
+    `np.float32(0.1)` is 1/10. No other limit on the denominator.
 
     Raises
     ------
@@ -37,6 +56,9 @@ def _to_fraction(x) -> Fraction:
             return Fraction(x.numerator, x.denominator)
         if isinstance(x, (str, Decimal)):
             return Fraction(x.strip() if isinstance(x, str) else x)
+        small = _small_fraction(x)
+        if small is not None:
+            return small
         if isinstance(x, np.floating):
             return Fraction(np.format_float_positional(x, unique=True, trim='-'))
         return Fraction(float.__repr__(float(x)))
@@ -86,10 +108,12 @@ class Atom:
     Notes
     -----
     - I see no better convention than the mixed notation for r_uvw and m_xyz.
-    - The position is kept as it is given (ADR-0001): text and fractions exactly, a float by
-      its shortest decimal, so 0.33333 is 33333/100000 and the float 1/3 is
-      0.3333333333333333, not 1/3. Give a position on a special site as a fraction or as text,
-      such as '1/3'. Each coordinate is reduced to [0, 1), exactly, as the position is periodic.
+    - The position is kept as it is given (ADR-0001): text and fractions exactly; a float
+      that is exactly the float of a fraction with a denominator up to
+      `config.tolerances.max_denominator` (48) as that fraction, so the float 1/3 is 1/3;
+      any other float by its shortest decimal, so 0.33333 is 33333/100000 and 1 - 2/3 is
+      0.33333333333333337. Text, such as '1/3', is never in doubt. Each coordinate is
+      reduced to [0, 1), exactly, as the position is periodic.
     - Sorting is based on the position only. So the mixed occupation of the site is not implemented.
 
     '''

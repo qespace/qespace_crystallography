@@ -81,8 +81,9 @@ Design of the code that no ADR records yet:
 - Atoms are ordered with the magnetic ones first; not so for symmetry-generated atoms (`AUDIT.md` A1).
 - Operations are hashed on their exact components: W as Python integers, w as `Fraction`s in [0, 1), θ.
 - An atom holds its position as three `Fraction`s in [0, 1), read as given (ADR-0001): integers,
-  fractions and text exactly, a float by its shortest decimal (`repr`, or for a numpy float the shortest
-  decimal of its own type), without a limit on the denominator. `Atom.r_uvw` returns them, `Atom.r` the
+  fractions and text exactly; a float that is bit for bit the float of p/q in its own type, with
+  q ≤ `config.tolerances.max_denominator` (48, read when the number is read; 0 turns it off), as p/q; any
+  other float by its shortest decimal (`repr`, or for a numpy float the shortest decimal of its own type). `Atom.r_uvw` returns them, `Atom.r` the
   same as floats. Atoms are equal and hashed by their exact position.
 - An exact position moves exactly: `mSymOp.transform_position` gives a tuple of `Fraction`s for a position
   of integers or `Fraction`s, a float array otherwise, and `Crystal` moves `r_uvw`. `MSG.get_orbit` and

@@ -21,7 +21,7 @@ from .symmetry._references import GDMN2O5_ROWS, NIO_CENTRINGS, NIO_ROWS, nio_ref
 def test_crystal_constructor():
     """Test construction of the lattice"""
 
-    atoms = [ Atom(r=[0,0,1/4]), Atom(r=['1/3', '2/3', '3/4'])]
+    atoms = [ Atom(r=[0,0,1/4]), Atom(r=[1/3, 2/3, 3/4])]
     P_194 = MSG.from_strings(generators=[
         '-y,x-y,z, +1',
         '-x,-y,z+1/2, +1',
@@ -41,7 +41,7 @@ def test_crystal_constructor():
 def test_get_atom_index():
     atoms = [ 
         Atom(label='A1', r=[0,0,1/4], m=[0,0,1], s=1/2),
-        Atom(label='A2', r=[Fraction(1, 3), Fraction(2, 3), Fraction(3, 4)], m=[0,0,1], s=1/2)
+        Atom(label='A2', r=[1/3, 2/3, 3/4], m=[0,0,1], s=1/2)
         ]
     P_194 = MSG.from_strings(generators=[
         '-y,x-y,z, +1',
@@ -324,7 +324,8 @@ MULTIPLICITIES = [
     (P3, HEX, ('-2/3', '5/3', '0.25'), 1),             # (1/3, 2/3, 1/4) a whole cell off
     (P3, HEX, (0, 0, 0.3), 1),
     (P3, HEX, (0.1, 0.2, 0.3), 3),
-    (P3, HEX, (1/3, 2/3, 0.25), 3),                    # floats: 0.3333333333333333, 10^-16 off
+    (P3, HEX, (1/3, 2/3, 0.25), 1),                    # the floats of 1/3, 2/3
+    (P3, HEX, (1 - 2/3, 2/3, 0.25), 3),                # 0.33333333333333337: not the float of 1/3
     (P3, HEX, ('0.3333', '0.6667', '0.25'), 3),        # rounded decimals
     (P3, HEX, (0.3333, 0.6667, 0.25), 3),
     (P4MMM, TETRAGONAL, (0, 0, 0), 1),                 # 1a
@@ -487,6 +488,32 @@ def test_minimum_distance_from_config():
     with config.override_tolerances(min_distance=0.08):
         _, messages = build(TRICLINIC, P1, atoms())
     assert len(close(messages)) == 1
+
+@pytest.mark.parametrize('r, atoms, warns', [
+    ((1/3, 2/3, 0), 1, False),                 # the floats of 1/3, 2/3: on the 3-fold axis
+    ((1 - 2/3, 2/3, 0), 3, True),              # 0.33333333333333337, 6e-17 off
+    ((0.33333, 0.66667, 0), 3, True),          # printed
+])
+def test_floats_of_small_fractions(r, atoms, warns):
+    '''A float that is the float of p/q, q <= 48, is p/q; other floats are their shortest decimal.'''
+    crystal, messages = build(HEX, P3, [Atom(label='Sn', r=r)])
+    assert len(crystal.atoms_all) == atoms
+    assert (len(special(messages)), len(close(messages))) == ((1, 1) if warns else (0, 0))
+
+
+SHEARED = (3.0, 3.0, 20.0, 90, 90, 8)      # Å, degrees; invented: gamma = 8 degrees
+
+def test_close_atoms_through_a_far_image():
+    '''(0, 0, 0) and (0.5, 0.45, 0) in P1 at gamma = 8 degrees: the nearest pair runs through an image
+    beyond the nearest cell, 0.249 Å; brute force over the images -6..6 with the metric by hand.'''
+    a, b, _, _, _, gamma = SHEARED
+    cos = np.cos(np.radians(gamma))
+    distance = min(np.sqrt((a * u)**2 + (b * v)**2 + 2 * a * b * cos * u * v)
+                   for u in np.arange(-6, 7) + 0.5 for v in np.arange(-6, 7) + 0.45)
+    assert round(distance, 3) == 0.249
+    _, messages = build(SHEARED, P1, [Atom(label='A', r=(0, 0, 0)), Atom(label='B', r=(0.5, 0.45, 0))])
+    assert len(close(messages)) == 1
+    assert f'{distance:.3g} Å' in close(messages)[0]
 
 def test_atoms_far_apart_no_warning():
     _, messages = build(TRICLINIC, P1BAR, [Atom(label='A', r=(0.1, 0.2, 0.3)), Atom(label='B', r=(0.6, 0.2, 0.3))])

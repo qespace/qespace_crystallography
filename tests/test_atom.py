@@ -32,12 +32,18 @@ READ_AS_WRITTEN = [
     (' 0.3333 ', F(3333, 10000)),
     ('1/3', F(1, 3)),
     (F(1, 3), F(1, 3)),
-    (1/3, F(3333333333333333, 10**16)),      # the float 1/3: its shortest decimal, 0.3333333333333333
-    (2/3, F(6666666666666666, 10**16)),
+    (1/3, F(1, 3)),                          # the float of 1/3, denominator up to max_denominator
+    (2/3, F(2, 3)),
+    (5/12, F(5, 12)),
+    (1/48, F(1, 48)),
+    (1/96, F(repr(1/96))),                   # denominator above 48: its shortest decimal
+    (1 - 2/3, F('0.33333333333333337')),     # not the float of 1/3
+    (0.1 + 0.2, F('0.30000000000000004')),   # not the float of 3/10
     (1e-7, F(1, 10**7)),
     (np.float64(0.1), F(1, 10)),
     (np.float32(0.1), F(1, 10)),             # the shortest decimal of the float32 itself
-    (np.float32(1/3), F(33333334, 10**8)),
+    (np.float32(1/3), F(1, 3)),              # the float32 of 1/3
+    (np.float32(0.33333334), F(1, 3)),       # the same float32
     (np.int64(1), F(0)),
     (-0.25, F(3, 4)),
     ('-1/3', F(2, 3)),
@@ -68,6 +74,26 @@ def test_atoms_at_the_same_exact_position_are_equal():
     assert Atom(r=('0.3333', 0, 0)) != Atom(r=(F(1, 3), 0, 0))
 
 
+@pytest.mark.parametrize('largest, x, exact', [
+    (12, 1/48, F(repr(1/48))),
+    (12, 5/12, F(5, 12)),
+    (0, 1/3, F('0.3333333333333333')),       # 0 turns the recognition off
+    (0, 0.5, F(1, 2)),
+    (0, '1/3', F(1, 3)),                      # text, fractions and integers are always exact
+    (0, F(1, 48), F(1, 48)),
+    (1, 0.33333, F(33333, 100000)),
+    (10**6, 0.33333, F(33333, 100000)),       # printed decimals stay as written for any limit
+    (10**6, 0.3333, F(3333, 10000)),
+    (10**6, 0.06975, F(6975, 100000)),
+    (10**6, 0.0004, F(4, 10000)),
+])
+def test_max_denominator_from_config(largest, x, exact):
+    '''config.tolerances.max_denominator, read when the number is read.'''
+    assert config.Tolerances().max_denominator == 48
+    with config.override_tolerances(max_denominator=largest):
+        assert Atom(r=(x, 0, 0)).r_uvw == (exact, 0, 0)
+
+
 #########################################################################################
 # Every precision from config, read at call time (AUDIT.md A45)
 
@@ -89,7 +115,7 @@ def test_atom_position_fractions():
     a = Atom(label='Fe', r=np.array([0.5, 1/3, 1.25]), m=(0,0,1), s=np.float64(2.5))
 
     assert all(type(x) is Fraction for x in a._r)
-    assert a._r == (Fraction(1,2), Fraction(3333333333333333, 10**16), Fraction(1,4))   # the float 1/3, ADR-0001
+    assert a._r == (Fraction(1,2), Fraction(1,3), Fraction(1,4))
     assert a.r.dtype == np.float64
 
 @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64, np.longdouble])
@@ -103,7 +129,7 @@ def test_atom_position_from_numpy_arithmetic():
     """NEP 50: `np.float32(x) * 2.0` stays float32 in numpy 2, float64 in numpy 1"""
     x = np.float32(0.25) * 2.0
     a = Atom(label='Fe', r=(x, np.float32(1/3), 0), m=(0,0,1), s=2.5)
-    assert a._r == (Fraction(1,2), Fraction(33333334, 10**8), 0)      # the shortest decimal of the float32 1/3
+    assert a._r == (Fraction(1,2), Fraction(1,3), 0)
 
 def test_atom_eq_hash_independent_of_input_type():
     a = Atom(label='Fe', r=(0.5, 0, 0.25), m=(0,0,1), s=2.5)
