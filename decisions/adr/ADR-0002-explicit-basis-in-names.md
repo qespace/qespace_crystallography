@@ -62,6 +62,8 @@ Further rules (maintainer, 2026-12-14; the cases are in
   integers checks for them.
 - **`_xyz` is always the crystal frame**, also for a mounted crystal. The sample
   frame has its own conversions, `hkl2sample` and `uvw2sample`.
+- **A conversion names both bases**, and its inverse swaps them: `hkl2sample` and
+  `sample2hkl`. From the crystal to the sample frame there is none: it is U.
 - **A magnetic moment is stored as `m_xyz` only.** A lattice offers a conversion
   from `_abc`, `abc2xyz`, so a published moment is converted where the atom is
   made. Nothing stores or returns `_abc`.
@@ -83,8 +85,8 @@ documented by each class: a coordinate triplet, with time reversal ±1 as a
 fourth field for magnetic operations. `xyz` then means Cartesian components only
 (maintainer, 2026-12-14).
 
-OPEN: whether the property `str` of a magnetic operation, which repeats
-`to_string`, stays.
+The property `str` of a magnetic operation, which repeats `to_string`, goes
+(maintainer, 2026-12-15).
 
 ## Consequences
 
@@ -95,10 +97,12 @@ OPEN: whether the property `str` of a magnetic operation, which repeats
 - Moments from sources that give components along a, b, c, such as magnetic
   CIF files, are converted by the formula of CONV-0006. The lattice must exist
   before the atom.
-- `abc` is only a suffix. The lengths and angles of a lattice, today `abc` and
-  `abg`, are called `lengths` and `angles`.
+- `abc` is only a suffix. The lengths and angles of a lattice are called `lengths`
+  and `angles`.
 - For a mounted crystal, code that reads `_xyz` as the sample frame gets other
-  numbers (`AUDIT.md` A26).
+  numbers.
+- The lattice follows this ADR since `1e0b48e`; atoms, operations and groups don't
+  yet.
 - The name of a string doesn't show its notation, so the docstring and the error
   do: three fields given to a magnetic operation say that the time reversal is
   missing.
