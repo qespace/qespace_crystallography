@@ -161,13 +161,12 @@ def test_symmetry_that_fits_is_accepted(cell, generators):
     for atom in crystal.atoms_all:
         assert np.isclose(np.linalg.norm(atom.m), np.linalg.norm(m_xyz))
 
-@known('A22', 'accepted, and the moments change length')
 def test_four_fold_axis_in_orthorhombic_cell_refused():
     with pytest.raises(ValueError, match='lattice'):
         Crystal((4, 5, 6, 90, 90, 90), MSG=MSG.from_strings(['-y, x, z, +1']),
                 atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=(1, 0, 0), s=1)])
 
-@pytest.mark.parametrize('factor', [0.1, pytest.param(10, marks=known('A22', 'accepted'))])
+@pytest.mark.parametrize('factor', [0.1, 10])
 def test_four_fold_axis_on_each_side_of_the_tolerance(factor):
     '''b = a (1 + delta): a relative difference well below the tolerance is accepted, well above it refused.'''
     a = 4.0
