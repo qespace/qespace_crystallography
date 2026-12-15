@@ -16,42 +16,38 @@ when. A fixed issue moves to *Closed* with its commit.
 
 Evidence comes from runs through the public API with `uv run --locked` (Python
 3.10, numpy 2.2.6): A1 to A38 at `287e639`, A39 to A44 at `1e0b48e`. Only the
-lattice changed in between. The symmetry issues closed since are under *Closed*;
-A14 to A16 were run again at `9995b89`.
+lattice changed in between. The issues closed since are under *Closed*; A46 was run at
+`d8b0b54`.
 
 ## Summary
 
-### High (4)
+### High (3)
 
 | ID | Issue | Area |
 |---|---|---|
-| A14 | positions are rounded; two atoms can become one | exactness |
 | A28 | the bond list cuts `d_uvw` to integers | bonds |
 | A29 | the bond list misses bonds in an oblique cell | bonds |
 | A20 | licence and numpy floor don't fit `qespace_instrument` | decision |
 
-### Medium (9)
+### Medium (8)
 
 | ID | Issue | Area |
 |---|---|---|
 | A11 | operations don't say in which components a vector is | symmetry |
+| A46 | `transform_position` returns a tuple or an array, by input | symmetry |
 | A24 | a moment the site forbids is kept, with a warning (later) | symmetry |
-| A16 | no rule yet for reading a decimal position | exactness |
-| A45 | precisions and limits hard-coded outside `config` | package |
 | A1 | magnetic atoms aren't first, against the docs | atoms |
 | A17 | a default g-tensor fixes the sign of the spin | atoms |
 | A33 | an atom with a moment but no spin isn't magnetic | atoms |
 | A31 | the import configures logging | package |
 | A35 | how changed numbers and names are released | decision |
 
-### Low (14)
+### Low (12)
 
 | ID | Issue | Area |
 |---|---|---|
 | A44 | leftovers in the lattice | lattice |
-| A15 | moved positions are exact only by rounding | exactness |
 | A30 | no name says which cell coordinates belong to (parked) | names |
-| A2 | `r` is stored as fractions, returned as floats | docs |
 | A3 | stale notes on refactoring | docs |
 | A4 | `SG` isn't parametrised | docs |
 | A6 | `__init__.py` files in `tests/`, incomplete test tree | tests |
@@ -75,8 +71,8 @@ A14 to A16 were run again at `9995b89`.
   side moves its floor.
 
 **A35. How changed numbers and names are released.** *medium*
-- The lattice step changed results, a unit and names; A14 and the rest of
-  ADR-0002 will do so again.
+- The lattice step changed results, a unit and names, and so did the steps of
+  symmetry and exact positions; the rest of ADR-0002 will do so again.
 - `DEV.md` calls everything without a leading underscore public, so removing
   inherited helpers (A38) is a breaking change too.
 - Decided for now: nothing is released, so names and units change without
@@ -120,50 +116,14 @@ error, later), R2 (graphics).
   operation and the allowed moment, since a structure with that moment doesn't
   have the symmetry of the group (CONV-0006).
 
-## Exact arithmetic (ADR-0001)
-
-**A14. Positions are rounded; two atoms can become one.** *high*, CLAUDE.md 4.2.
-- Place: `Atom`, its position.
-- Evidence: each coordinate becomes the nearest fraction with a denominator
-  ≤ 1000, without a message: 0.06975 → 68/975 (off by −6.4·10⁻⁶), 0.20590 →
-  202/981 (+1.2·10⁻⁵), 0.0004 → 0 (−4·10⁻⁴). An atom at (0.0004, 0, 0) beside an
-  inversion centre gives one atom instead of two.
-- Fix: ADR-0001.
-
-**A16. No rule yet for reading a decimal position.** *medium*, ADR-0001, `OPEN:`.
-- No rule tried is right in every case; the table is in the ADR. A higher limit
-  only moves the failure (maintainer).
-- A case with more than one answer, R-SN below: the printed coordinates read
-  exactly double the number of Sn atoms, and the symmetry of the site doesn't
-  single out 1/3, 2/3.
-- A distance to a special position needs the metric: at γ = 60° with edges 1,
-  (0.49, 0.49) is closer to (1, 0) than to (0, 0).
-- The text `"0.3333"` is rounded like a float, to 1/3; so is 0.33333, which in
-  Mn₃Sn gives 2 Sn atoms where the exact reading gives 4 (run at `9995b89`).
-- Decided (maintainer, 2026-12-15): kept as written, a float by its shortest
-  decimal; a position near a special one gives a warning, never a move. The details
-  are in `PLAN.md`, "Now"; ADR-0001 is completed when the step is merged.
-- Exact values must be readable from outside too; today `Atom.r` and
-  `translation` return floats.
-
-**A15. Moved positions are exact only by rounding.** *low*, CLAUDE.md 6.7.
+**A46. `transform_position` returns a tuple or an array, depending on the input.** *medium*, ADR-0001, ADR-0002.
 - Place: `mSymOp.transform_position`.
-- Evidence: (1/3, 2/3, 0) as fractions comes back as floats. Inverses are exact
-  since `31301e4`.
-- Fix: ADR-0001.
-
-**A45. Precisions and limits are hard-coded outside `config`.** *medium*, CLAUDE.md 6.8.
-- The maintainer's rule: every precision and limit lives in `config`, so a user can
-  set it (2026-12-15).
-- Found at `96310c3`:
-  - `atom.py`: its own `config = dict(MAX_DENOMINATOR = 1000)`; the absolute
-    `1e-10` in `Atom.is_mag`;
-  - `symmetry/group.py`: `MAX_GROUP_ORDER = 1024`; `np.allclose` with numpy's
-    default tolerances in the check of moments (A24);
-  - `crystal.py`: `np.allclose` with numpy's defaults where an atom is looked up by
-    its position.
-- Fix: each a named variable in `config`, read at call time; the exact-positions
-  step (`PLAN.md`).
+- Evidence (`d8b0b54`): a position of integers or `Fraction`s, an integer array
+  included, gives a tuple of three `Fraction`s; a float array or a list of floats
+  gives a float array, even for 0.25 or 1/3, which `Atom` reads exactly. The
+  same call has two return types and two kinds of arithmetic.
+- Fix, with the names of ADR-0002: one return type, or two names that say
+  which, such as exact `_uvw` positions and float coordinates.
 
 ## Atoms, bonds and names
 
@@ -215,9 +175,6 @@ error, later), R2 (graphics).
   the databases are imported too; whether a table is read wasn't checked.
 - Fix: remove the configuration. `qespace_instrument` asks for an import without
   effects.
-
-**A2. `r` is stored as fractions, returned as floats.** *low*. Say so in the `Atom`
-docstring; see A16.
 
 **A3. Stale notes on refactoring.** *low*. `ARCHITECTURE.md` says `mSymOp` names a
 method `to_str()` and `MSG` has its own algorithm; neither is true. Four
@@ -306,8 +263,10 @@ for A24.
 **R-SN. Rounded coordinates, Mn₃Sn.** IUCr guidelines for magnetic structures,
 Acta Cryst. B (2024), Table 2, as reported by the GPT review; the paper wasn't
 read here. Sn at (0.33333, 0.66667, ¼) read exactly gives 4 Sn atoms; (1/3, 2/3)
-gives 2, and so does (0.333332, 0.666666). The package gives 2 today, since it
-rounds. The Mn moment (3, 3, 0) along unit vectors at γ = 120° is 3.00 μ_B; taken
+gives 2, and so does (0.333332, 0.666666). Since `d8b0b54` the package keeps
+the printed coordinates, gives 4 and warns about the special position and the
+close atoms; its tests use a subgroup of P6₃/mmc of order 8 with these counts,
+since the magnetic group of the paper isn't in the repository. The Mn moment (3, 3, 0) along unit vectors at γ = 120° is 3.00 μ_B; taken
 as Cartesian it would be 4.24.
 
 ## What `qespace_instrument` needs
@@ -373,3 +332,12 @@ it uses this package.
   | A13 | anti-translations were documented as not working (low) | `55139b9` |
   | A22 | a symmetry that didn't fit the lattice changed moments (high) | `14ab005`, `1e807b7` |
   | A37 | CONV-0006 had no test (medium) | `3d4fd5c` |
+- Exact positions, merged in `d8b0b54`:
+
+  | ID | Was | Commit |
+  |---|---|---|
+  | A14 | positions were rounded, two atoms could become one (high) | `6255507`, `74d8f62` |
+  | A16 | no rule for reading a decimal position (medium) | `6255507`, `74d8f62` |
+  | A2 | the exact position couldn't be read back (low) | `6255507` |
+  | A15 | moved positions were exact only by rounding (low) | `3f568c6` |
+  | A45 | precisions and limits were hard-coded outside `config` (medium) | `5501202` |
