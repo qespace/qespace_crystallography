@@ -11,6 +11,26 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Breaking
 
+- **Positions are kept as given** (ADR-0001, A14, A16). They were rounded to
+  the nearest fraction with a denominator up to 1000, without a message:
+  0.06975 became 68/975 and 0.0004 became 0, so an atom beside an inversion
+  centre became one atom on it. Now text, integers and fractions are kept
+  exactly; a float is read as p/q if it is bit for bit the float of p/q with
+  q ≤ `config.tolerances.max_denominator` (48), so `1/3` stays 1/3, and by its
+  shortest decimal otherwise, so 0.33333 is 33333/100000. Positions move back
+  to the values given by up to 1.2·10⁻⁵ of the cell; atom counts change where
+  a position was rounded onto a special one (0.0004 beside an inversion centre:
+  2 atoms instead of 1). A coordinate that is no finite number is refused.
+  `atom.config` and its `MAX_DENOMINATOR` are gone.
+- **Positions move exactly** (A15): `mSymOp.transform_position` returns three
+  `Fraction`s for a position of integers or fractions, instead of floats, and a
+  crystal moves its atoms exactly. Generated atoms move by up to 4.2·10⁻⁵ of the
+  cell against the old rounding.
+- **Precisions are set in `config` only** (A45). `symmetry.group.MAX_GROUP_ORDER`
+  is now `config.tolerances.max_group_order`. The check of moments in
+  `Group.symmetrize` (A24) compares each component relative to the largest,
+  within `tolerances.geometric`, instead of with numpy's default tolerances:
+  moments below about 10⁻³ μ_B are now judged relative to their size.
 - **Operations are read as written** (A23). `1/2+x` was read as `x`, and
   `x+1/2+1/2` as `x+1/2`, without a message. Terms now come in any order and are
   summed; anything else is refused with a `ValueError` that names the string.
@@ -67,10 +87,19 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Added
 
+- `Atom.r_uvw`: the exact position, as three `Fraction`s in [0, 1) (A2).
+- A `Crystal` warns, without moving anything, about atoms within
+  `config.tolerances.special_position` (10⁻³ Å) of a special position, naming
+  the site and the distance, and about atoms closer than
+  `config.tolerances.min_distance` (0.5 Å), periodic images included.
+- `config.tolerances` holds every precision and limit: also
+  `special_position`, `min_distance`, `max_denominator`, `moment` (10⁻¹⁰ μ_B,
+  below which a moment is zero) and `max_group_order` (1024).
 - Any denominator in a translation, such as 1/8, 1/9 and 1/12, and integer
   entries of W beyond ±1, such as a mirror in the cell (a, a+b, c) (A25, A34).
   Groups must be finite: generators that make an infinite group, or more than
-  1024 operations, are refused before any table is made.
+  `config.tolerances.max_group_order` operations, are refused before any table
+  is made.
 - Tests of CONV-0006, and of the magnetic groups of GdMn₂O₅ and NiO from
   Perez-Mato et al., Annu. Rev. Mater. Res. 45, 217 (2015), with the atoms of
   GdMn₂O₅.
@@ -81,6 +110,9 @@ Nothing is released yet, so names and units change without deprecated aliases
 
 ### Fixed
 
+- `Crystal.get_magatom_id` finds an atom across the cell boundary, such as at
+  1 − 10⁻⁹ for 0, and compares exact positions exactly; it used numpy's default
+  tolerances.
 - Products and inverses of operations are exact; building a group is about three
   times faster (NiO: 0.6 s instead of 2.1 s).
 - The `MSG` docstring no longer says that anti-translations don't work (A13).
