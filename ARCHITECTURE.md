@@ -75,12 +75,16 @@ The physics conventions are CONVs in `decisions/conventions/`, the design decisi
 | ADR-0002 | The basis of a vector is explicit in its name |
 | ADR-0003 | A lattice is fixed once it is made |
 
-Where the code doesn't follow them yet: `AUDIT.md` (A14 to A16).
+Where the code doesn't follow them yet: `AUDIT.md` (A15).
 
 Design of the code that no ADR records yet:
 
 - Atoms are ordered with the magnetic ones first; not so for symmetry-generated atoms (`AUDIT.md` A1).
 - Operations are hashed on their exact components: W as Python integers, w as `Fraction`s in [0, 1), θ.
+- An atom holds its position as three `Fraction`s in [0, 1), read as given (ADR-0001): integers,
+  fractions and text exactly, a float by its shortest decimal (`repr`, or for a numpy float the shortest
+  decimal of its own type), without a limit on the denominator. `Atom.r_uvw` returns them, `Atom.r` the
+  same as floats. Atoms are equal and hashed by their exact position.
 
 ## Numerical tolerances (`config.py`)
 

@@ -44,14 +44,12 @@ READ_AS_WRITTEN = [
     (1.5, F(1, 2)),
 ]
 
-@known('A14, A16', 'positions are rounded to a denominator up to 1000, and r_uvw is missing')
 @pytest.mark.parametrize('x, exact', READ_AS_WRITTEN)
 def test_position_kept_as_written(x, exact):
     atom = Atom(r=(x, 0, 0))
     assert atom.r_uvw == (exact, 0, 0)
     assert all(type(c) is Fraction for c in atom.r_uvw)
 
-@known('A2', 'the exact position cannot be read back')
 def test_r_uvw_exact_and_r_float():
     '''r_uvw is the exact position, a tuple of Fractions; r the same as floats.'''
     atom = Atom(r=('0.3333', F(1, 3), 0.20590))
@@ -60,13 +58,11 @@ def test_r_uvw_exact_and_r_float():
     assert atom.r.dtype == np.float64
     assert np.array_equal(atom.r, [float(x) for x in atom.r_uvw])
 
-@known('A16', 'a coordinate that is not a number is refused, but not with a message that names it')
 @pytest.mark.parametrize('x', [np.nan, np.inf, float('-inf'), 'a third', '1/0', None])
 def test_unreadable_position_refused(x):
     with pytest.raises(ValueError, match='exact'):
         Atom(r=(x, 0, 0))
 
-@known('A16', 'the text "0.3333" is rounded to 1/3')
 def test_atoms_at_the_same_exact_position_are_equal():
     assert Atom(r=('0.5', '1/4', 0)) == Atom(r=(F(1, 2), 0.25, 0))
     assert Atom(r=('0.3333', 0, 0)) != Atom(r=(F(1, 3), 0, 0))
@@ -94,7 +90,7 @@ def test_atom_position_fractions():
     a = Atom(label='Fe', r=np.array([0.5, 1/3, 1.25]), m=(0,0,1), s=np.float64(2.5))
 
     assert all(type(x) is Fraction for x in a._r)
-    assert a._r == (Fraction(1,2), Fraction(1,3), Fraction(1,4))
+    assert a._r == (Fraction(1,2), Fraction(3333333333333333, 10**16), Fraction(1,4))   # the float 1/3, ADR-0001
     assert a.r.dtype == np.float64
 
 @pytest.mark.parametrize('dtype', [np.float16, np.float32, np.float64, np.longdouble])
@@ -108,7 +104,7 @@ def test_atom_position_from_numpy_arithmetic():
     """NEP 50: `np.float32(x) * 2.0` stays float32 in numpy 2, float64 in numpy 1"""
     x = np.float32(0.25) * 2.0
     a = Atom(label='Fe', r=(x, np.float32(1/3), 0), m=(0,0,1), s=2.5)
-    assert a._r == (Fraction(1,2), Fraction(1,3), 0)
+    assert a._r == (Fraction(1,2), Fraction(33333334, 10**8), 0)      # the shortest decimal of the float32 1/3
 
 def test_atom_eq_hash_independent_of_input_type():
     a = Atom(label='Fe', r=(0.5, 0, 0.25), m=(0,0,1), s=2.5)

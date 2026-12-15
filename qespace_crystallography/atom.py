@@ -1,5 +1,6 @@
 # Core
 import numbers
+from decimal import Decimal
 from fractions import Fraction
 from typing import Sequence
 
@@ -13,19 +14,34 @@ import numpy as np
 from .databases import atom_data, color_data
 from .utils.arrays import ensure_shape
 
-# config constants
-config = dict(MAX_DENOMINATOR = 1000)
 
 def _to_fraction(x) -> Fraction:
-    '''Closest fraction with denominator up to `MAX_DENOMINATOR`.
+    '''The number `x` exactly, as it is written (ADR-0001).
 
-    `Fraction` accepts rationals, strings and `float` (including `np.float64`), but
-    before Python 3.14 not `np.float32`, which numpy 2 (NEP 50) keeps in arithmetic
-    where numpy 1 promoted to `np.float64`.
+    Integers, `Fraction`s and `Decimal`s are kept exactly; text, such as '0.3333' or
+    '1/3', is read exactly; a float is read by its shortest decimal, the shortest text
+    that gives the same float back: 0.33333 is 33333/100000, the float 1/3 is
+    0.3333333333333333. A numpy float is read by the shortest decimal of its own type,
+    so `np.float32(0.1)` is 1/10. No limit on the denominator.
+
+    Raises
+    ------
+    ValueError
+        If `x` isn't a finite number or the text of one; the message names `x`.
     '''
-    if not isinstance(x, (numbers.Rational, str)):
-        x = float(x)
-    return Fraction(x).limit_denominator(config['MAX_DENOMINATOR'])
+    try:
+        if isinstance(x, numbers.Integral):
+            return Fraction(int(x))
+        if isinstance(x, numbers.Rational):
+            return Fraction(x.numerator, x.denominator)
+        if isinstance(x, (str, Decimal)):
+            return Fraction(x.strip() if isinstance(x, str) else x)
+        if isinstance(x, np.floating):
+            return Fraction(np.format_float_positional(x, unique=True, trim='-'))
+        return Fraction(float.__repr__(float(x)))
+    except (ValueError, TypeError, OverflowError, ZeroDivisionError, ArithmeticError) as error:
+        raise ValueError(f'{x!r} can\'t be read as an exact number, such as 0.25, "1/3" or Fraction(1, 3): '
+                         f'{error}') from None
 
 import logging
 logger = logging.getLogger('Atom')
@@ -36,8 +52,10 @@ class Atom:
 
     Attributes
     ----------
-        r: np.ndarray
-            Position in crystal (uvw) coordinates.
+        r: (3,) float
+            Position in fractional (uvw) coordinates, in [0, 1), as floats; held exactly.
+        r_uvw: tuple[Fraction]
+            The same position exactly, as three `Fraction`s in [0, 1).
         m: np.ndarray = np.zeros((3))
             Direction of the magnetic moment in cartesian (xyz) coordinates.
         s: float = 0
@@ -67,7 +85,10 @@ class Atom:
     Notes
     -----
     - I see no better convention than the mixed notation for r_uvw and m_xyz.
-    - Position is always positive and in the [0,1) interval, as it is periodic. This is implemented in the setter.
+    - The position is kept as it is given (ADR-0001): text and fractions exactly, a float by
+      its shortest decimal, so 0.33333 is 33333/100000 and the float 1/3 is
+      0.3333333333333333, not 1/3. Give a position on a special site as a fraction or as text,
+      such as '1/3'. Each coordinate is reduced to [0, 1), exactly, as the position is periodic.
     - Sorting is based on the position only. So the mixed occupation of the site is not implemented.
 
     '''
@@ -101,12 +122,18 @@ class Atom:
 
         Parameters
         ----------
-        r: array_like
-            Fractional coordinates of the atom's position. Will be converted to fractions.
+        r: (3,) array_like
+            Position in fractional (uvw) coordinates: numbers, `Fraction`s or text such as
+            '1/3' or '0.3333'. Kept exactly as given, see Notes; reduced to [0, 1).
         m: array_like
             Magnetic moment direction of the atom, in cartesian coordinates.
         s: float
-            Spin number of the atom.
+            Spin number of the atom, read exactly like a coordinate.
+
+        Raises
+        ------
+        ValueError
+            If a coordinate isn't a finite number or the text of one.
         '''
         # These have setters and validators within
         self.r = r
@@ -150,10 +177,19 @@ class Atom:
 
     ##############################################################################################################
     @property
-    def r(self) -> tuple[Fraction]:
-        '''Position of the ion in the unit cell in crystal coordinates'''
-        # return self._r
+    def r(self) -> np.ndarray:
+        '''Position in fractional (uvw) coordinates, in [0, 1): a (3,) float array.
+
+        The atom holds it exactly; `r_uvw` gives the exact values.'''
         return np.array(self._r, dtype=float)
+
+    @property
+    def r_uvw(self) -> tuple:
+        '''Position in fractional (uvw) coordinates, in [0, 1), exactly: a tuple of three `Fraction`s.
+
+        It is the position as given (see `Atom`), reduced to [0, 1), or as an exact
+        operation moved it.'''
+        return self._r
     
     @r.setter
     @ensure_shape(r_new=(3,))

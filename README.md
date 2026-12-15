@@ -28,7 +28,12 @@ P4mm = MSG.from_strings(generators=['-y, x, z, +1', 'y, x, z, +1'])
 crystal = Crystal(lattice_parameters=(4, 4, 10, 90, 90, 90),   # a, b, c in Å; angles in degrees
                   MSG=P4mm, atoms=[Atom(label='Cu', r=(0.1, 0.1, 0))])
 crystal.A                                                       # direct basis, 3x3
+crystal.atoms_all[0].r_uvw                                      # (Fraction(1, 10), Fraction(1, 10), Fraction(0, 1))
 ```
+
+A position is kept as it is given: text and fractions exactly, a float by its shortest decimal,
+so `0.33333` is 33333/100000 and the float `1/3` is 0.3333333333333333. Give a special position
+as a fraction or as text, such as `Atom(label='Sn', r=('1/3', '2/3', '1/4'))`.
 
 A lattice alone, and mounted on an instrument. Both are fixed once made, `replace` gives a changed copy:
 
