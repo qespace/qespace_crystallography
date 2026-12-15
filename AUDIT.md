@@ -425,6 +425,11 @@ mosaic, size and shape of the sample. The way back from Q_sample to
 crystals, this package, `qespace_neutrondata` or the instrument. Its own tests are the last check once
 it uses this package.
 
+## Michal
+- architecture review
+- synthesis of common function in a utils module
+- Crystal now has MSG. Would it be of any advantage to allow SG?
+
 ## Closed
 
 - **R1.** Commit `7b53cba` isn't green on its own (214 passed, 1 failed); the fix
