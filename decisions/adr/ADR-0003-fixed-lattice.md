@@ -56,5 +56,9 @@ Option 1 (maintainer, 2026-12-14).
   equals a lattice made with the new values, and the original stays the same.
 - A crystal is a kind of lattice in the code, so it has to refuse the copy
   explicitly.
+- A mounted crystal behaves differently, depending on how U was given. A copy
+  with new parameters puts two reflections in the plane again, so U changes;
+  a given U stays, so the reflections move. Not liked, kept for now
+  (maintainer, 2026-12-15).
 - To watch: the time to make a lattice, for fits. It is about 0.1 ms, 0.5 ms with
   an orientation.
