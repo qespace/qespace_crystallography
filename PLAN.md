@@ -26,35 +26,49 @@
 is never changed without a message. Afterwards ADR-0001 can be accepted.
 
 **Who.** An implementer (CLAUDE.md 11.2), in its own worktree. Not started before
-the questions below are answered and this plan is committed on `main`.
+Q1 below is answered and this plan is committed on `main`.
 
 **Branch:** `feat/exact-positions`.
 
 **Rests on:** CONV-0006 (accepted); ADR-0001, a draft that this step tries out and
 completes, with its list of tests. Operations are exact already (`9995b89`).
 
-### Open questions
+### Decided (maintainer, 2026-12-15)
 
-These are the `OPEN:` item of ADR-0001.
+These settle the `OPEN:` item of ADR-0001.
 
-| # | Question | Options | The advisor recommends |
-|---|---|---|---|
-| OPEN: Q1 | How does a decimal become a rational? | (a) As written: text and fractions exactly; a float by its shortest decimal, which is what was typed, so 0.33333 is 33333/100000. (b) The nearest fraction with a limited denominator, as now. | (a). It changes no value silently. (b) fails for any limit (ADR-0001). |
-| OPEN: Q2 | Is a position close to a special position moved onto it? | (a) Never by itself: the crystal warns, naming the atom, the special position and the distance in Å, and the user gives the exact value. (b) Moved within a distance, with a warning. (c) Neither. | (a). With (a), Mn₃Sn printed as 0.33333 gives 4 Sn and a warning that they lie 2·10⁻⁵ Å from (1/3, 2/3); with (b), 2 Sn. |
-| OPEN: Q3 | Up to which distance does Q2 look? | A length in Å in the config, measured with the metric of the lattice. | 10⁻³ Å. Then the 0.0004 beside an inversion centre (1.6·10⁻³ Å in a 4 Å cell) stays two atoms without a warning, and 0.33333 warns. |
-| OPEN: Q4 | How are exact positions read back? | (a) `r_uvw` as fractions, the name of ADR-0002, with `r` kept as floats until the step of names. (b) `r` itself as fractions. | (a): exact where asked for, floats stay at hand. |
+- **Reading:** a position is kept as written: text and fractions exactly, a float by
+  its shortest decimal, so 0.33333 is 33333/100000. The limit on denominators goes.
+- **Special positions:** a position is never moved by itself. If it lies within a
+  distance of a special position, the crystal warns, naming the atom, the special
+  position and the distance in Å, measured with the metric. The distance is a
+  variable in `config`, default 10⁻³ Å.
+- **Atoms too close:** a position near a special one usually puts two atoms close to
+  each other, so the crystal also checks the distances between its atoms, with
+  periodic images, and warns for a pair closer than a minimum distance, naming both
+  atoms and the distance. That distance is a variable in `config` too.
+- **Read-back:** `r_uvw` returns the exact position as fractions (ADR-0002); `r`
+  stays as floats until the step of names.
+- **Precision only in `config`** (see "Standing decisions"): every precision and limit
+  this step touches moves there, `AUDIT.md` A45.
+
+OPEN: Q1. The default of the minimum distance between atoms. The advisor recommends
+0.5 Å: shorter than any bond between atoms in a solid (the shortest, O–H, is about
+0.96 Å), and longer than the distance of a misread special position, such as 0.33333
+for 1/3 in Mn₃Sn (6·10⁻⁵ Å between the atoms it makes, 3·10⁻⁵ Å from (1/3, 2/3, ¼)).
 
 ### Commits
 
 Each one green on its own; known errors first as strict `xfail` with their ID.
 
-1. `test: cover exact positions`: the tests of ADR-0001 that need no answer above,
-   and R-SN, as `xfail` where the code fails.
-2. `feat!: read positions exactly`: A14 and A16, by the rule of Q1; the limit of
-   1000 on denominators goes; exact read-back (Q4, A2).
+1. `test: cover exact positions`: the tests of ADR-0001, R-SN, the warnings and
+   A45, as `xfail` where the code fails.
+2. `feat!: read positions exactly`: A14 and A16, by the rule above; the limit of
+   1000 on denominators goes; exact read-back with `r_uvw` (A2).
 3. `feat!: move positions exactly`: A15; `transform_position`, the orbits and the
    atoms of a crystal in exact arithmetic for exact positions.
-4. `feat: report positions near a special position`: Q2 and Q3.
+4. `feat: warn about special positions and close atoms`: both distances in `config`.
+5. `refactor: take every precision from config`: A45.
 
 Commits 2 and 3 carry a `BREAKING CHANGE:` footer, with the number of atoms that
 changes and by how much positions move.
@@ -72,11 +86,13 @@ and `README.md` where they describe it. Nothing else, no dependency. `AUDIT.md`,
 |---|---|
 | reading | 0.06975, 0.20590 and 0.0004 kept as given; the text "0.3333" and the fraction 1/3 kept; the float 1/3 by the rule of Q1 |
 | 0.0004 beside an inversion centre | 2 atoms, as given |
-| Mn₃Sn, R-SN in `AUDIT.md` | Sn at (1/3, 2/3, ¼) gives 2, at the printed (0.33333, 0.66667, ¼) 4 and the message of Q2 |
+| Mn₃Sn, R-SN in `AUDIT.md` | Sn at (1/3, 2/3, ¼) gives 2 atoms and no warning; at the printed (0.33333, 0.66667, ¼) 4, with both warnings, naming (1/3, 2/3, ¼) and the distances |
 | exact moves | an operation on a rational position gives a rational; g g⁻¹ r = r exactly for NiO |
 | multiplicities | general and special positions of P-1, P3, P4/mmm and the group of Mn₃Sn, derived by hand in the test, from fractions, text, floats and rounded decimals; orbit × site symmetry = order |
 | published structures | GdMn₂O₅ and NiO as in the tests of the symmetry step, unchanged; their coordinates read back as given |
-| a site close to a special position on purpose | stays where it is |
+| a site close to a special position on purpose | stays where it is; warns only within the config distance; no warning once the distance in `config` is set below it |
+| close atoms | a pair below the minimum distance warns once, with periodic images, in a triclinic cell too; changing the value in `config` changes the verdict at call time |
+| `config` | every precision and limit of A45 read from `config` at call time; `override_tolerances` covers the new ones |
 | time and memory | NiO and the 24 atoms of GdMn₂O₅, before and after |
 | the whole suite | 623 passed, 1 skipped before this step; none lost |
 
@@ -91,7 +107,13 @@ out wrong or missing, so that the advisor can complete it for acceptance.
 
 ## Standing decisions of the maintainer
 
-Not recorded elsewhere; from writing the conventions (2026-12-11 to 14).
+Not recorded elsewhere; from writing the conventions (2026-12-11 to 14) and later.
+
+- **No precision is hard-coded.** Every tolerance, threshold distance and size
+  limit lives in `config` as a named variable, read at call time, so a user can set
+  it to their needs. That is why the config module exists (2026-12-15). Plans and
+  reviews check for numbers used as a precision anywhere else, and for `np.allclose`
+  or `np.isclose` with numpy's default tolerances.
 
 - Wording: "lattice parameters", never "lattice constants": they change with
   temperature and pressure.

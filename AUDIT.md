@@ -30,13 +30,14 @@ A14 to A16 were run again at `9995b89`.
 | A29 | the bond list misses bonds in an oblique cell | bonds |
 | A20 | licence and numpy floor don't fit `qespace_instrument` | decision |
 
-### Medium (8)
+### Medium (9)
 
 | ID | Issue | Area |
 |---|---|---|
 | A11 | operations don't say in which components a vector is | symmetry |
 | A24 | a moment the site forbids is kept, with a warning (later) | symmetry |
 | A16 | no rule yet for reading a decimal position | exactness |
+| A45 | precisions and limits hard-coded outside `config` | package |
 | A1 | magnetic atoms aren't first, against the docs | atoms |
 | A17 | a default g-tensor fixes the sign of the spin | atoms |
 | A33 | an atom with a moment but no spin isn't magnetic | atoms |
@@ -139,14 +140,30 @@ error, later), R2 (graphics).
   (0.49, 0.49) is closer to (1, 0) than to (0, 0).
 - The text `"0.3333"` is rounded like a float, to 1/3; so is 0.33333, which in
   Mn₃Sn gives 2 Sn atoms where the exact reading gives 4 (run at `9995b89`).
-- Fix: compare the candidates on the test list of ADR-0001. Exact values must be
-  readable from outside too; today `Atom.r` and `translation` return floats.
+- Decided (maintainer, 2026-12-15): kept as written, a float by its shortest
+  decimal; a position near a special one gives a warning, never a move. The details
+  are in `PLAN.md`, "Now"; ADR-0001 is completed when the step is merged.
+- Exact values must be readable from outside too; today `Atom.r` and
+  `translation` return floats.
 
 **A15. Moved positions are exact only by rounding.** *low*, CLAUDE.md 6.7.
 - Place: `mSymOp.transform_position`.
 - Evidence: (1/3, 2/3, 0) as fractions comes back as floats. Inverses are exact
   since `31301e4`.
 - Fix: ADR-0001.
+
+**A45. Precisions and limits are hard-coded outside `config`.** *medium*, CLAUDE.md 6.8.
+- The maintainer's rule: every precision and limit lives in `config`, so a user can
+  set it (2026-12-15).
+- Found at `96310c3`:
+  - `atom.py`: its own `config = dict(MAX_DENOMINATOR = 1000)`; the absolute
+    `1e-10` in `Atom.is_mag`;
+  - `symmetry/group.py`: `MAX_GROUP_ORDER = 1024`; `np.allclose` with numpy's
+    default tolerances in the check of moments (A24);
+  - `crystal.py`: `np.allclose` with numpy's defaults where an atom is looked up by
+    its position.
+- Fix: each a named variable in `config`, read at call time; the exact-positions
+  step (`PLAN.md`).
 
 ## Atoms, bonds and names
 
