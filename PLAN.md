@@ -27,8 +27,7 @@ need the maintainer's decisions first, because its two issues are high and need
 none of them.
 
 **Who.** An implementer (CLAUDE.md 11.2), in its own worktree. It starts on the
-maintainer's word, once the questions below are answered and this plan is
-committed on `main`.
+maintainer's word, once this plan is committed on `main`.
 
 **Branch:** `fix/bond-list`.
 
@@ -56,12 +55,9 @@ integers of its cell beside the positions; ADR-0002 for the names `d_uvw`,
   `atoms_all`, `n_uvw` (N, 3) integers; all in the same order, sorted by
   distance, with d_uvw = r_j + n_uvw − r_i. Each array is read-only; keys, units
   and shapes are documented in the docstring.
-
-### Open questions
-
-| # | Question | The advisor recommends |
-|---|---|---|
-| OPEN: Q2 | An atom is never its own neighbour in the same cell: only distances above 0 are listed, whatever `dmin` is. | yes; zero means the same atom, never a bond. |
+- **Q2, no self-pairs** (maintainer, 2026-12-15): an atom is never its own
+  neighbour in the same cell; only distances above 0 are listed, whatever `dmin`
+  is.
 
 ### Commits
 
@@ -101,17 +97,27 @@ stay with the advisor.
 
 As in CLAUDE.md 1.3.5, with the numbers of the checks.
 
-## Next: names and atoms, the questions
+## Next: names and atoms
 
-To be answered before that step is planned in full. Each changes the public API.
+Answered by the maintainer (2026-12-15). The step is planned only after the
+discussion of how the constructors of `Atom` and `Crystal` look (Q7).
 
-| # | Question | The advisor recommends |
-|---|---|---|
-| OPEN: Q3 | A1: are magnetic atoms first in `atoms_all`, as the docs say, or is the order by position and the docs wrong? | by position, the docs fixed: `atoms_magnetic` already lists the magnetic ones, and the order stays the same for any moment. |
-| OPEN: Q4 | A17, A33: what makes an atom magnetic? | a moment larger than `config.tolerances.moment`; S is a magnitude, refused if negative, and needed by no rule here. |
-| OPEN: Q5 | A17: the g-tensor and the anisotropy matrix of `Atom` belong to spin-wave physics (CLAUDE.md 3.4). Do they go, to the package that holds m = −g μ_B S? | they go; until then no default that fixes a sign. |
-| OPEN: Q6 | A46: does `transform_position` always return exact positions, reading floats with the rule of `Atom`? | yes: one return type, the same reading everywhere. |
-| OPEN: Q7 | ADR-0002: `Atom.r` (floats) and `Atom.m` become `r_uvw` (exact, there already) and `m_xyz`; is `r` removed, as nothing is released (A35)? | yes, removed; floats by `np.array(atom.r_uvw, float)` or a crystal's `r_xyz`. |
+- **Q3, A1, the order of `atoms_all`:** "both magnetic and non-magnetic". The
+  advisor reads it as: `atoms_all` holds magnetic and non-magnetic atoms alike,
+  in the order by position, and the docstring that puts magnetic atoms first is
+  what changes. OPEN: to be confirmed.
+- **Q4, A33, what makes an atom magnetic:** a spin or a magnetic moment, either
+  one; an atom may be given with zero moment, zero spin or both. Today both are
+  needed. This may change again when the constructor of `Atom` is reworked.
+- **Q5, A17, the g-tensor and anisotropy matrix:** meant as a rank-2 tensor an
+  atom may hold, such as a displacement ellipsoid or a g-tensor, so that a plot
+  shows an ellipsoid with a physical meaning instead of a sphere. Parked: no
+  work on these fields until it is taken up (`AUDIT.md` A17).
+- **Q6, A46:** `transform_position` always returns exact positions, reading
+  floats by the rule of `Atom`.
+- **Q7, ADR-0002:** `Atom.r` stays for now. Removing it, and `m` becoming
+  `m_xyz`, wait for a discussion of how the constructors of `Atom` and `Crystal`
+  look.
 
 ## Standing decisions of the maintainer
 

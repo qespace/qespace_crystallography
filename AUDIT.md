@@ -37,7 +37,7 @@ lattice changed in between. The issues closed since are under *Closed*; A46 was 
 | A46 | `transform_position` returns a tuple or an array, by input | symmetry |
 | A24 | a moment the site forbids is kept, with a warning (later) | symmetry |
 | A1 | magnetic atoms aren't first, against the docs | atoms |
-| A17 | a default g-tensor fixes the sign of the spin | atoms |
+| A17 | a default g-tensor fixes the sign of the spin (tensors parked) | atoms |
 | A33 | an atom with a moment but no spin isn't magnetic | atoms |
 | A31 | the import configures logging | package |
 | A35 | how changed numbers and names are released | decision |
@@ -122,8 +122,9 @@ error, later), R2 (graphics).
   included, gives a tuple of three `Fraction`s; a float array or a list of floats
   gives a float array, even for 0.25 or 1/3, which `Atom` reads exactly. The
   same call has two return types and two kinds of arithmetic.
-- Fix, with the names of ADR-0002: one return type, or two names that say
-  which, such as exact `_uvw` positions and float coordinates.
+- Decided (maintainer, 2026-12-15): always exact fractions, floats read as in
+  `Atom`.
+- Fix: one return type, three `Fraction`s.
 
 ## Atoms, bonds and names
 
@@ -147,6 +148,8 @@ error, later), R2 (graphics).
 **A1. Magnetic atoms aren't first, against the docs.** *medium*
 - Evidence: P-1, O at (0.3, 0.2, 0.4), Fe at (0.1, 0.15, 0.2) with a moment:
   `atoms_all` is `Fe_0, O_1, O_2, Fe_3`. `Crystal` sorts by coordinates.
+- Answered (maintainer, 2026-12-15): "both magnetic and non-magnetic"; read by
+  the advisor as the order by position, the docs fixed; to be confirmed.
 - Fix, to be decided: magnetic first (then the code is wrong) or not (then the
   `Crystal` docstring is).
 
@@ -155,13 +158,19 @@ error, later), R2 (graphics).
   m = −g μ_B S, which another package holds (maintainer).
 - Evidence: `s` accepts −2.5. The default g-tensor is −2, with the Zeeman term
   μ_B S g H in its docstring; that amounts to a spin along the moment.
-- Fix: refuse a negative S; move the g-tensor to the package that holds the
-  convention, or drop its default.
+- The g-tensor and the anisotropy matrix were meant as a rank-2 tensor for plots,
+  an ellipsoid (displacement or g) instead of a sphere (maintainer,
+  2026-12-15). Parked: no work on these fields until it is taken up.
+- Fix: refuse a negative S, with the new constructor of `Atom`. The tensor
+  fields, their default included, wait until the plots are taken up.
 
 **A33. An atom with a moment but no spin isn't magnetic.** *medium*
 - Evidence: `Atom(m=(0, 0, 1))` with the default `s = 0` has `is_mag` `False`,
   and `atoms_magnetic` of its crystal is empty. No message.
-- Fix: magnetic means a moment; or ask for S. To be decided with A17.
+- Decided (maintainer, 2026-12-15): an atom is magnetic if it has a spin or a
+  moment; zero for either may be given. May change with a new constructor of
+  `Atom` (`PLAN.md`, "Next").
+- Fix: `is_mag` true for a spin or a moment above `tolerances.moment`.
 
 **A30. No name says which cell coordinates belong to.** *low*, parked.
 - (½, 0, 0) in the parent cell and (1, 0, 0) in a cell doubled along a are the
