@@ -93,7 +93,7 @@ never as a default argument, so `config.tolerances.numeric = ...` and `override_
 the two reflections of an orientation, the distance from the scattering plane, or two sites given as
 floats in `MSG.get_point_symmetry` and `MSG.get_orbit` (modulo a whole cell, per fractional coordinate;
 sites given as fractions are compared exactly), and whether the symmetry of a `Crystal` fits its lattice
-(max |WᵀGW − G| relative to max |G|, for each generator, CONV-0006); other existing `np.allclose`
+(each entry of WᵀGW − G relative to √(G_ii G_jj), for each generator, CONV-0006); other existing `np.allclose`
 calls do not use it yet.
 
 ## Group theory layer (`symmetry/group.py`)

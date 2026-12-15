@@ -569,6 +569,12 @@ def test_orbit_times_site_symmetry_nio(nio):
     assert len(group.get_point_symmetry((0, 0, 0))) == 128 // 32
 
 
+@pytest.mark.parametrize('generators', [['-y, x, z, +1', '-x, -y, -z, +1'], ['-x, -y, -z, +1', '-y, x, z, +1']])
+def test_operations_follow_the_order_of_the_generators(generators):
+    '''A41: the identity first, then the generators in the order given, then their products.'''
+    G = MSG.from_strings(generators)
+    assert [g.to_string() for g in G.operations[:3]] == ['x, y, z, +1'] + generators
+
 def test_same_order_in_two_processes():
     code = ("from qespace_crystallography import MSG; "
             "print([g.to_string() for g in MSG.from_strings(['-y, x, z, +1', '-x, -y, -z, +1', 'x, -y, z, +1'])])")

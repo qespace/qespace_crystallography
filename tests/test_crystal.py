@@ -161,16 +161,34 @@ def test_symmetry_that_fits_is_accepted(cell, generators):
     for atom in crystal.atoms_all:
         assert np.isclose(np.linalg.norm(atom.m), np.linalg.norm(m_xyz))
 
+@pytest.mark.parametrize('c', [6, 40])
+def test_advisor_case_long_axis(c):
+    '''a = 4, b = 4.001 A: 2.5e-4 relative, refused for c = 6 and for c = 40 A alike.'''
+    with pytest.raises(ValueError, match='lattice'):
+        Crystal((4, 4.001, c, 90, 90, 90), MSG=MSG.from_strings(['-y, x, z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3))])
+
+@pytest.mark.parametrize('gamma', [90.0, 90.001])
+def test_angle_mismatch_refused(gamma):
+    '''The 4-fold axis needs gamma = 90 degrees; cos(90.001 deg) = 1.7e-5 is above the tolerance of 1e-5.'''
+    build = lambda: Crystal((4, 4, 40, 90, 90, gamma), MSG=MSG.from_strings(['-y, x, z, +1']), atoms=[])
+    if gamma == 90.0:
+        build()
+    else:
+        with pytest.raises(ValueError, match='lattice'):
+            build()
+
 def test_four_fold_axis_in_orthorhombic_cell_refused():
     with pytest.raises(ValueError, match='lattice'):
         Crystal((4, 5, 6, 90, 90, 90), MSG=MSG.from_strings(['-y, x, z, +1']),
                 atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=(1, 0, 0), s=1)])
 
+@pytest.mark.parametrize('c', [6, 40])
 @pytest.mark.parametrize('factor', [0.1, 10])
-def test_four_fold_axis_on_each_side_of_the_tolerance(factor):
-    '''b = a (1 + delta): a relative difference well below the tolerance is accepted, well above it refused.'''
+def test_four_fold_axis_on_each_side_of_the_tolerance(factor, c):
+    '''b = a (1 + delta): a relative difference well below the tolerance is accepted, well above it refused,
+    the same for a short and a long c: a long axis must not hide a mismatch of the short ones.'''
     a = 4.0
-    cell = (a, a * (1 + factor * config.tolerances.geometric), 6, 90, 90, 90)
+    cell = (a, a * (1 + factor * config.tolerances.geometric), c, 90, 90, 90)
     build = lambda: Crystal(cell, MSG=MSG.from_strings(['-y, x, z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3))])
     if factor < 1:
         build()

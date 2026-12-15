@@ -19,8 +19,8 @@ Numerical tolerances
     in `MSG.get_point_symmetry` and `MSG.get_orbit`: two positions are
     the same if they differ by a whole cell within it, in each fractional
     coordinate. Positions given as fractions are compared exactly. Also
-    whether a symmetry fits the lattice of a `Crystal`: max |W^T G W - G|
-    relative to max |G|, for each generator.
+    whether a symmetry fits the lattice of a `Crystal`: each entry of
+    W^T G W - G relative to sqrt(G_ii G_jj), for each generator.
     Default 1e-5.
 
 Functions read the tolerances at call time, so changes apply immediately::
