@@ -1,7 +1,7 @@
 ---
 id: ADR-0003
 title: A lattice is fixed once it is made
-status: draft            # draft | accepted | superseded
+status: accepted         # draft | accepted | superseded
 date: 2026-12-14
 supersedes:
 superseded_by:
