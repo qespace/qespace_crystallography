@@ -16,51 +16,39 @@ when. A fixed issue moves to *Closed* with its commit.
 
 Evidence comes from runs through the public API with `uv run --locked` (Python
 3.10, numpy 2.2.6): A1 to A38 at `287e639`, A39 to A44 at `1e0b48e`. Only the
-lattice changed in between.
+lattice changed in between. The symmetry issues closed since are under *Closed*;
+A14 to A16 were run again at `9995b89`.
 
 ## Summary
 
-### High (10)
+### High (4)
 
 | ID | Issue | Area |
 |---|---|---|
-| A22 | a symmetry that doesn't fit the lattice changes moments | symmetry |
-| A23 | the reader of operations loses translations, as in `1/2+x` | symmetry |
-| A39 | the symmetry of a site is wrong at 1/2 and 1/3 | symmetry |
-| A40 | the order of an operation is wrong for most | symmetry |
-| A12 | `symbol_HM` marks every operation as time-reversing | symmetry |
-| A21 | an anti-translation by a whole cell becomes time reversal | symmetry |
 | A14 | positions are rounded; two atoms can become one | exactness |
 | A28 | the bond list cuts `d_uvw` to integers | bonds |
 | A29 | the bond list misses bonds in an oblique cell | bonds |
 | A20 | licence and numpy floor don't fit `qespace_instrument` | decision |
 
-### Medium (14)
+### Medium (8)
 
 | ID | Issue | Area |
 |---|---|---|
 | A11 | operations don't say in which components a vector is | symmetry |
 | A24 | a moment the site forbids is kept, with a warning (later) | symmetry |
-| A25 | denominators above 6 are refused | symmetry |
-| A34 | valid operations with an entry above 1 are refused | symmetry |
-| A41 | the order of the operations changes from run to run | symmetry |
-| A42 | an operation accepts a singular matrix and can be changed | symmetry |
-| A43 | `x+3/2` and `x+1/2` differ without time reversal | symmetry |
 | A16 | no rule yet for reading a decimal position | exactness |
 | A1 | magnetic atoms aren't first, against the docs | atoms |
 | A17 | a default g-tensor fixes the sign of the spin | atoms |
 | A33 | an atom with a moment but no spin isn't magnetic | atoms |
 | A31 | the import configures logging | package |
 | A35 | how changed numbers and names are released | decision |
-| A37 | CONV-0006 has no test | tests |
 
-### Low (15)
+### Low (14)
 
 | ID | Issue | Area |
 |---|---|---|
-| A13 | anti-translations are documented as not working, but work | symmetry |
 | A44 | leftovers in the lattice | lattice |
-| A15 | inverses and moved positions are exact only by rounding | exactness |
+| A15 | moved positions are exact only by rounding | exactness |
 | A30 | no name says which cell coordinates belong to (parked) | names |
 | A2 | `r` is stored as fractions, returned as floats | docs |
 | A3 | stale notes on refactoring | docs |
@@ -114,59 +102,6 @@ error, later), R2 (graphics).
 
 ## Symmetry
 
-**A23. The reader of operations loses translations.** *high*, CLAUDE.md 4.2.
-- Place: `mSymOp.from_string`, `cSymOp.from_string`.
-- Evidence: `1/2+x, y, z, +1` is read as `x, y, z, +1`, without a message. The
-  International Tables and CIF files write operations in this order too.
-  `x+1/2+1/2, y, z, -1` is read as `x+1/2, y, z, -1`.
-- Other strings are refused without naming the cause: `1/2-x` gives an
-  `IndexError`, `x+1/12` a `SyntaxError`, `x+1` "Invalid literal for Fraction".
-- Cause: a translation is taken from the last four characters only; the rest is
-  evaluated as Python, and halves are cut to integers.
-- Fix: read the whole expression, in any order of its terms, or refuse it, naming
-  the string. Test negative and whole-cell shifts, 1/12 and text left over at the
-  end. Three fields given to a magnetic operation say that the time reversal is
-  missing (ADR-0002).
-
-**A39. The symmetry of a site is wrong at 1/2 and 1/3.** *high*
-- Place: `MSG.get_point_symmetry`, `MSG.get_orbit`.
-- Evidence: in P-1 the site (½, 0, 0) lies on an inversion centre, and only the
-  identity is found (1 operation, 2 expected). On the 3-fold axis at (1/3, 2/3, 0)
-  it is 1 instead of 3. `get_orbit` gives 1 position in both cases, so orbit times
-  site symmetry isn't the order of the group.
-- Evidence: from (−10⁻¹⁷, 0, 0) on a 3-fold axis `get_orbit` gives 3 positions,
-  with coordinates 0 and 1, instead of 1.
-- Cause: positions that differ by a whole cell count as different.
-- Fix: compare modulo a whole cell; with exact positions (ADR-0001) it needs no
-  tolerance.
-
-**A40. The order of an operation is wrong for most.** *high*
-- Place: `mSymOp.multiplicity`, "N for which g^N=1". The sorting of operations
-  uses it.
-- Evidence: 2-fold axis, mirror and inversion give 1 (2 expected), 4-fold and −4
-  give 2 (4), 6-fold, −3 and −6 give 3 (6). Only 1 and 3 are right.
-- Fix: count the products until the identity; call it `order`, since a
-  multiplicity is a property of a site.
-
-**A12. `symbol_HM` marks every operation as time-reversing.** *high*
-- Evidence: the identity `x, y, z, +1` gives `1'`, like `x, y, z, -1`. Every
-  operation except 1 and −1 gives `?`.
-- Fix: remove it; nothing uses it (maintainer, 2026-12-15). A symbol would need
-  the axis and the screw or glide part as well.
-
-**A22. A symmetry that doesn't fit the lattice changes moments.** *high*, CLAUDE.md 6.6, CONV-0006.
-- Place: `Crystal`, where the group meets the lattice.
-- Evidence: a 4-fold axis along c in a cell of 4 × 5 × 6 Å is accepted, and a
-  moment of 1 μ_B becomes 1.25 μ_B on two of the four atoms.
-- Fix: an error unless Wᵀ G W = G for the generators, within
-  `tolerances.geometric`, relative (maintainer, 2026-12-15).
-
-**A21. An anti-translation by a whole cell becomes time reversal.** *high*, CLAUDE.md 4.2, CONV-0006.
-- Place: `mSymOp`, on construction.
-- Evidence: the translation (1, 0, 0) with θ = −1 gives `x, y, z, -1`, which
-  forbids every moment. It happens when a group is given in the parent cell.
-- Fix: a message or an error. Time reversal given as such stays valid.
-
 **A11. Operations don't say in which components a vector is.** *medium*, CONV-0006, ADR-0002.
 - Place: `mSymOp.transform_axial_vec`, `transform_polar_vec`.
 - Evidence: they apply W, so they take components along a, b, c. `Crystal`
@@ -183,48 +118,6 @@ error, later), R2 (graphics).
   2026-12-15). The advisor's proposal then: an error that names the site, the
   operation and the allowed moment, since a structure with that moment doesn't
   have the symmetry of the group (CONV-0006).
-
-**A25. Denominators above 6 are refused.** *medium*, ADR-0001.
-- Evidence: inversion with the translation (1/12, 0, 0) gives a `ValueError`,
-  and `x+1/8` isn't read. Magnetic cells need 8, 9 and 12.
-- Fix: no limit. The limit also stops groups from growing without end today
-  (0.3333 as a translation gives 10 000 operations), so a bound on the size of
-  a group has to replace it.
-
-**A34. Valid operations with an entry above 1 are refused.** *medium*, CONV-0006.
-- Place: `mSymOp`, "matrix elements larger than 1".
-- Evidence: the mirror normal to a, written in the cell (a, a+b, c) of an
-  orthorhombic lattice, has the entry −2. It keeps the metric, so CONV-0006
-  allows it. It gives a `ValueError`.
-- The check also stops infinite groups: two mirrors, `-x, y, z` and
-  `-x-y, y, z`, generate one, and are stopped by it.
-- With larger entries the inverse breaks: its floats are cut to integers, which is
-  wrong for 1011 of 3000 random matrices with entries up to 4.
-- Fix: an exact inverse, and a check for a finite group before a large table is
-  made: at most 48 different W, each of order 1, 2, 3, 4 or 6.
-
-**A41. The order of the operations changes from run to run.** *medium*
-- Evidence: the first operations of 4/mmm differ between Python processes; they
-  follow the random hash of the generators.
-- An index into the operations (`get_orbit(return_indices=True)`) therefore means
-  nothing outside its run, and neither do stored references.
-- Fix: keep the generators in the order given.
-
-**A42. An operation accepts a singular matrix and can be changed.** *medium*, CLAUDE.md 6.6.
-- Evidence: `x, x, z, +1` (determinant 0) is accepted. `g.matrix[0, 0] = -1`
-  changes g, also inside a group; its text then no longer agrees.
-- Fix: det W = ±1; read-only, as for a lattice (ADR-0003).
-
-**A43. `x+3/2` and `x+1/2` differ without time reversal.** *medium*, CONV-0006.
-- Evidence: `cSymOp` doesn't reduce a translation to one cell when it is read,
-  while products are reduced. `mSymOp` reduces always.
-- Fix: one reader and one rule for both.
-
-**A13. Anti-translations are documented as not working, but work.** *low*
-- Place: `MSG.from_xyz_strings` docstring, note 2.
-- Evidence: two published groups come out right, see R-MSG below. The note may
-  come from a group given in the parent cell (A21); that is a guess.
-- Fix: correct the docstring; both groups become tests.
 
 ## Exact arithmetic (ADR-0001)
 
@@ -244,13 +137,15 @@ error, later), R2 (graphics).
   single out 1/3, 2/3.
 - A distance to a special position needs the metric: at γ = 60° with edges 1,
   (0.49, 0.49) is closer to (1, 0) than to (0, 0).
+- The text `"0.3333"` is rounded like a float, to 1/3; so is 0.33333, which in
+  Mn₃Sn gives 2 Sn atoms where the exact reading gives 4 (run at `9995b89`).
 - Fix: compare the candidates on the test list of ADR-0001. Exact values must be
   readable from outside too; today `Atom.r` and `translation` return floats.
 
-**A15. Inverses and moved positions are exact only by rounding.** *low*, CLAUDE.md 6.7.
-- Place: `mSymOp.transform_position`, `mSymOp.inv`.
-- Evidence: both go through floats and round back. `inv` is right for all 6960
-  integer matrices with entries −1, 0, 1 and det ±1.
+**A15. Moved positions are exact only by rounding.** *low*, CLAUDE.md 6.7.
+- Place: `mSymOp.transform_position`.
+- Evidence: (1/3, 2/3, 0) as fractions comes back as floats. Inverses are exact
+  since `31301e4`.
 - Fix: ADR-0001.
 
 ## Atoms, bonds and names
@@ -303,11 +198,6 @@ error, later), R2 (graphics).
   the databases are imported too; whether a table is read wasn't checked.
 - Fix: remove the configuration. `qespace_instrument` asks for an import without
   effects.
-
-**A37. CONV-0006 has no test.** *medium*, CLAUDE.md 7.6.
-- It needs a moment in a hexagonal cell, (1, 0, 0) → (−1, 1, 0) under the 3-fold
-  for (h, k, l), and R-MSG. CONV-0001 to CONV-0005 are tested in
-  `tests/test_lattice.py`.
 
 **A2. `r` is stored as fractions, returned as floats.** *low*. Say so in the `Atom`
 docstring; see A16.
@@ -449,3 +339,20 @@ it uses this package.
   | A32 | `lattice_type` refused valid lattices (medium); removed | `8c58eaf` |
   | A10 | angles in radians (medium) | `a94d142` |
   | A8 | docstrings stated a wrong frame (low) | `a94d142` |
+- Symmetry, merged in `9995b89`:
+
+  | ID | Was | Commit |
+  |---|---|---|
+  | A23 | the reader lost translations, as in `1/2+x` (high) | `31301e4` |
+  | A21 | a whole-cell anti-translation became time reversal (high) | `31301e4` |
+  | A42 | a singular W was accepted, operations could be changed (medium) | `31301e4` |
+  | A43 | `x+3/2` and `x+1/2` differed in `cSymOp` (medium) | `31301e4` |
+  | A25 | denominators above 6 were refused (medium) | `6d5601d` |
+  | A34 | valid entries of W above 1 were refused (medium) | `6d5601d` |
+  | A39 | the symmetry of a site was wrong at 1/2 and 1/3 (high) | `55139b9` |
+  | A40 | the order of most operations was wrong (high) | `55139b9` |
+  | A41 | the order of operations changed from run to run (medium) | `55139b9` |
+  | A12 | `symbol_HM` marked every operation as time-reversing (high); removed | `55139b9` |
+  | A13 | anti-translations were documented as not working (low) | `55139b9` |
+  | A22 | a symmetry that didn't fit the lattice changed moments (high) | `14ab005`, `1e807b7` |
+  | A37 | CONV-0006 had no test (medium) | `3d4fd5c` |
