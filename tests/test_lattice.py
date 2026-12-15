@@ -299,7 +299,7 @@ def test_abc2xyz(cell):
     close(m_xyz @ m_xyz.T, m_abc @ unit_metric @ m_abc.T)
     close(Lattice(cell).xyz2uvw(m_xyz), m_abc / cell[:3])
     close(LatticeOriented(cell, orientation=(O1, O2)).abc2xyz(m_abc), m_xyz)
-    close(Crystal(cell, MSG=MSG.from_xyz_strings(['x, y, z, +1']), atoms=[]).abc2xyz(m_abc), m_xyz)
+    close(Crystal(cell, MSG=MSG.from_strings(['x, y, z, +1']), atoms=[]).abc2xyz(m_abc), m_xyz)
 
 
 def test_lengths_and_angles():
@@ -477,7 +477,7 @@ def test_bad_orientation(orientation, cause):
 # A lattice is fixed once it is made
 
 def make_crystal():
-    inversion = MSG.from_xyz_strings(generators=['-x, -y, -z, +1'])
+    inversion = MSG.from_strings(generators=['-x, -y, -z, +1'])
     return Crystal(CELL, MSG=inversion, atoms=[Atom(label='Cu', r=(0.1, 0.2, 0.3))])
 
 LATTICES = [lambda: Lattice(CELL), lambda: LatticeOriented(CELL, orientation=(O1, O2))]

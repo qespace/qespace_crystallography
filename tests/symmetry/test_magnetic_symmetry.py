@@ -34,7 +34,7 @@ def test_mSymOp_constructor():
     assert np.all(g_1.matrix == np.array([[1,0,0] ,[0,1,0], [0,0,1]], dtype=int))
     assert np.all(g_1.translation == np.array([0,0,0], dtype=Fraction))
     assert g_1.time_reversal == 1
-    assert g_1.str == 'x, y, z, +1'
+    assert g_1.to_string() == 'x, y, z, +1'
     
 def test_mSymOp_multiplication():
     '''Test multiplication of symmetry elements'''
@@ -44,7 +44,7 @@ def test_mSymOp_multiplication():
     assert g_m_100*g_m_100 == g_1
 
 def test_MSG_construction():
-    P4pom = MSG.from_xyz_strings(generators=[
+    P4pom = MSG.from_strings(generators=[
         '-y,x,z,-1',
         '-x,-y,-z,+1'
     ])
@@ -62,7 +62,7 @@ def test_MSG_construction():
     assert set(mSymOp.from_string(s) for s in P4pom_bilbao) == set(g for g in P4pom)
 
     # This is non-standard setting
-    I_P4_1p2p2 = MSG.from_xyz_strings(generators=[
+    I_P4_1p2p2 = MSG.from_strings(generators=[
         'x+1/2, -y, -z+3/4, +1',
         '-y+1/2, x, z+3/4, +1',
         'x+1/2, y+1/2, z+1/2, -1'
@@ -89,7 +89,7 @@ def test_MSG_construction():
     assert set(mSymOp.from_string(s) for s in I_P4_1p2p2_bilbao) == set(g for g in I_P4_1p2p2)
 
     # This constructor take around 70 seconds
-    # P_223p205 = MSG.from_xyz_strings(generators=[
+    # P_223p205 = MSG.from_strings(generators=[
     #     'x+1/2, y+1/2, z+1/2, +1', # I centering
     #     'z, x, y, +1',    # 3_111
     #     '-x, -y, z, +1',    # 2_110
@@ -100,7 +100,7 @@ def test_MSG_construction():
 
 @pytest.mark.skip(reason="Not implemented yet")
 def test_subgroups():
-    Imm3 = MSG.from_xyz_strings(generators=[
+    Imm3 = MSG.from_strings(generators=[
         'z, x, y, +1',    # 3_111
         'x+1/2, y+1/2, z+1/2, +1', # I centering
         '-x, -y, z, +1',    # 2_110
@@ -113,7 +113,7 @@ def test_subgroups():
     assert sorted(subgroups_order) == sorted([Gsub.order for Gsub in subgroups])
 
 def test_orbits():
-    P4_32_12 = MSG.from_xyz_strings(generators=[
+    P4_32_12 = MSG.from_strings(generators=[
         '-y+1/2, x+1/2, z+3/4, +1',
         'x+1/2, -y+1/2, -z+1/4, +1',
     ])
@@ -132,7 +132,7 @@ def test_orbits():
 
 
     ### with generators
-    I = MSG.from_xyz_strings(generators=['x+1/2, y+1/2, z+1/2, +1'])
+    I = MSG.from_strings(generators=['x+1/2, y+1/2, z+1/2, +1'])
     rs, gs = I.get_orbit(position=[0,0,0], return_generators=True)
 
     for r,g in zip(rs, gs):
@@ -142,7 +142,7 @@ def test_orbits():
             assert g == mSymOp.from_string('x+1/2, y+1/2, z+1/2, +1')
 
     ### graphite, to check floating point accuracy with 1/3
-    P_194 = MSG.from_xyz_strings(generators=[
+    P_194 = MSG.from_strings(generators=[
         '-y,x-y,z, +1',
         '-x,-y,z+1/2, +1',
         'y,x,-z, +1',
@@ -174,12 +174,11 @@ def test_mSymOp_matrix_is_integer():
 
 @pytest.mark.parametrize('dtype', [np.int8, np.int32, np.int64, np.float64])
 def test_mSymOp_eq_hash_independent_of_matrix_dtype(dtype):
-    """`__hash__` uses the raw bytes of the matrix and `__eq__` compares hashes,
-    so the matrix is stored with a fixed dtype: int32 and int64 are the numpy 1
-    and 2 defaults on Windows.
+    """Equality and hash must not depend on the dtype of the matrix given: int32 and int64
+    are the numpy 1 and 2 defaults on Windows.
     """
     g = mSymOp.from_string('-y, x, z+1/2, -1')
-    g_dtype = mSymOp(g.matrix.astype(dtype), g._translation, g.time_reversal)
+    g_dtype = mSymOp(g.matrix.astype(dtype), np.array([F(0), F(0), F(1, 2)], dtype=object), g.time_reversal)
 
     assert g_dtype == g
     assert hash(g_dtype) == hash(g)
@@ -193,7 +192,7 @@ def test_mSymOp_string_roundtrip(xyz):
     assert_no_numpy_scalar_repr(repr(g))
 
 def test_MSG_strings():
-    G = MSG.from_xyz_strings(generators=OH_GENERATORS)
+    G = MSG.from_strings(generators=OH_GENERATORS)
     for g in G:
         assert_no_numpy_scalar_repr(g.to_string())
     assert_no_numpy_scalar_repr(str(G))
@@ -202,7 +201,7 @@ def test_inversion_and_character_Oh():
     """`inversion` truncates det(matrix) with `astype(int)`: LAPACK round-off of the
     determinant below 1 would give 0, it must be exactly +-1 for every operation.
     """
-    ops = list(MSG.from_xyz_strings(generators=OH_GENERATORS))
+    ops = list(MSG.from_strings(generators=OH_GENERATORS))
 
     assert len(ops) == 48
     for g in ops:
@@ -213,7 +212,7 @@ def test_inversion_and_character_Oh():
 
 def test_orbit_Oh():
     """`get_orbit` uses `np.unique(..., axis=0, return_index=True)` on rounded positions"""
-    G = MSG.from_xyz_strings(generators=OH_GENERATORS)
+    G = MSG.from_strings(generators=OH_GENERATORS)
 
     assert len(G.get_orbit([0.1, 0.2, 0.3])) == 48
     assert len(G.get_orbit([0, 0, 0.5])) == 3
@@ -247,12 +246,12 @@ def make(W, w=(0, 0, 0), theta=1):
 READ = [
     ('x, y, z, +1', I3, (0, 0, 0), 1),
     ('x, y, z, -1', I3, (0, 0, 0), -1),
-    pytest.param('1/2+x, y, z, +1', I3, (F(1, 2), 0, 0), 1, marks=known('A23', 'a leading translation is lost')),
-    pytest.param('1/2-x, y, z, +1', np.diag([-1, 1, 1]), (F(1, 2), 0, 0), 1, marks=known('A23', 'IndexError')),
+    ('1/2+x, y, z, +1', I3, (F(1, 2), 0, 0), 1),
+    ('1/2-x, y, z, +1', np.diag([-1, 1, 1]), (F(1, 2), 0, 0), 1),
     ('x-1/2, y, z, +1', I3, (F(1, 2), 0, 0), 1),
     ('x+3/2, y, z, +1', I3, (F(1, 2), 0, 0), 1),
-    pytest.param('x+1, y, z, +1', I3, (0, 0, 0), 1, marks=known('A23', 'a whole cell is not read')),
-    pytest.param('x+1/2+1/2, y, z, +1', I3, (0, 0, 0), 1, marks=known('A23', 'the second fraction is lost')),
+    ('x+1, y, z, +1', I3, (0, 0, 0), 1),
+    ('x+1/2+1/2, y, z, +1', I3, (0, 0, 0), 1),
     pytest.param('x+1/12, y, z, +1', I3, (F(1, 12), 0, 0), 1, marks=known('A25', 'denominators above 6')),
     pytest.param('x, y+5/8, z, -1', I3, (0, F(5, 8), 0), -1, marks=known('A25', 'denominators above 6')),
     (' x + 1/2 ,y,  z ,+1 ', I3, (F(1, 2), 0, 0), 1),
@@ -274,7 +273,7 @@ def test_read_operation(text, W, w, theta):
 
 
 @pytest.mark.parametrize('text, canonical', [
-    pytest.param('1/2-x, y, z, +1', '-x+1/2, y, z, +1', marks=known('A23', 'IndexError')),
+    ('1/2-x, y, z, +1', '-x+1/2, y, z, +1'),
     ('x-1/2, y, z, +1', 'x+1/2, y, z, +1'),
     pytest.param('x+1/12, y, z, +1', 'x+1/12, y, z, +1', marks=known('A25', 'denominators above 6')),
     ('-y+x, -y, -z, -1', 'x-y, -y, -z, -1'),
@@ -303,13 +302,11 @@ REFUSED = [
 ]
 
 @pytest.mark.parametrize('text', REFUSED)
-@known('A23', 'refused without naming the string, or accepted')
 def test_refuse_operation(text):
     with pytest.raises(ValueError, match=re.escape(repr(text))):
         mSymOp.from_string(text)
 
 
-@known('A23', 'the message does not say that the time reversal is missing')
 def test_three_fields_say_time_reversal_is_missing():
     '''ADR-0002: three fields given to a magnetic operation say that the time reversal is missing.'''
     with pytest.raises(ValueError, match='time reversal'):
@@ -320,13 +317,11 @@ def test_three_fields_say_time_reversal_is_missing():
 # A whole cell with time reversal (A21), an operation that can't change (A42)
 
 @pytest.mark.parametrize('text', ['x+1, y, z, -1', 'x+1/2+1/2, y, z, -1', 'x, y-1, z, -1'])
-@known('A21', 'it becomes time reversal itself, or another error')
 def test_whole_cell_with_time_reversal_refused(text):
     '''CONV-0006: the cell keeps the moments, so a whole cell with theta = -1 comes from another cell.'''
     with pytest.raises(ValueError, match='whole cell'):
         mSymOp.from_string(text)
 
-@known('A21', 'it becomes time reversal itself')
 def test_whole_cell_with_time_reversal_refused_made_from_parts():
     with pytest.raises(ValueError, match='whole cell'):
         make(I3, (1, 0, 0), -1)
@@ -338,9 +333,8 @@ def test_time_reversal_itself_stays_valid():
     assert make(I3, (0, 0, 0), -1) == g
 
 
-@known('A42', 'the matrix of an operation can be changed')
 def test_operation_cannot_be_changed():
-    G = MSG.from_xyz_strings(['-x, -y, -z+1/2, +1'])
+    G = MSG.from_strings(['-x, -y, -z+1/2, +1'])
     g = [g for g in G if g != mSymOp.identity()][0]
     text = g.to_string()
     with pytest.raises(ValueError):
@@ -349,16 +343,13 @@ def test_operation_cannot_be_changed():
         g.translation[2] = 0
     assert g.to_string() == text
 
-@known('A42', 'a singular matrix is accepted')
 def test_singular_matrix_refused():
     with pytest.raises(ValueError, match='determinant'):
         make([[1, 0, 0], [1, 0, 0], [0, 0, 1]])
 
-@known('ADR-0002', 'the property `str` repeats `to_string` and goes')
 def test_no_str_property():
     assert not hasattr(mSymOp.identity(), 'str')
 
-@known('ADR-0002', 'a group is made with `from_strings`')
 def test_group_from_strings():
     assert not hasattr(MSG, 'from_xyz_strings')
     assert MSG.from_strings(['-x, -y, -z, +1']).order == 2
@@ -372,14 +363,14 @@ IA3D1P = ['x+1/2, y+1/2, z+1/2, +1', '-x+1/2, -y, z+1/2, +1', '-x, y+1/2, -z+1/2
 
 @pytest.fixture(scope='module')
 def ia3d1p():
-    return MSG.from_xyz_strings(IA3D1P)
+    return MSG.from_strings(IA3D1P)
 
 @pytest.fixture(scope='module')
 def nio():
     '''NiO in the cell 2a, 2b, 2c: the reference derived by brute force, and the group from rows 2, 3, 5
     of Table 3 of Perez-Mato et al. (2015) with the three centrings of its footnote (helpers.py).'''
     sites, operations = nio_reference()
-    group = MSG.from_xyz_strings([NIO_ROWS[1], NIO_ROWS[2], NIO_ROWS[4]] + NIO_CENTRINGS)
+    group = MSG.from_strings([NIO_ROWS[1], NIO_ROWS[2], NIO_ROWS[4]] + NIO_CENTRINGS)
     return sites, operations, group
 
 def test_ia3d1p(ia3d1p):
@@ -404,7 +395,7 @@ def test_nio_row_7_as_printed():
     paper = closure(parse_rows(rows + NIO_CENTRINGS))
     time_reversal = operation_key((I3, (0, 0, 0), -1))
     assert len(paper) == 256 and time_reversal in paper
-    group = MSG.from_xyz_strings(rows + NIO_CENTRINGS)
+    group = MSG.from_strings(rows + NIO_CENTRINGS)
     assert group.order == 256
     assert mSymOp.from_string('x, y, z, -1') in group.operations
 
@@ -412,7 +403,7 @@ def test_nio_row_7_as_printed():
 def test_gdmn2o5_operations():
     '''AUDIT.md R-MSG, A13: rows 2, 3 and 5 of Table 1 of Perez-Mato et al. (2015) give its 8 operations.'''
     rows = [row for row, _ in GDMN2O5_ROWS]
-    group = MSG.from_xyz_strings([rows[1], rows[2], rows[4]])
+    group = MSG.from_strings([rows[1], rows[2], rows[4]])
     assert group.order == 8
     assert {key(g) for g in group} == {operation_key(op) for op in parse_rows(rows)}
     assert {key(g) for g in group} == set(closure(parse_rows(rows)))
@@ -473,7 +464,7 @@ def test_inverse_is_exact_for_large_entries():
 ])
 def test_screw_axis_groups_close(text, order):
     '''A screw axis n with translation t: g^n is the translation n t, of order the denominator of n t.'''
-    G = MSG.from_xyz_strings([text])
+    G = MSG.from_strings([text])
     assert G.order == order
     operations = set(G)
     for a in G:
@@ -487,7 +478,7 @@ def test_mirror_with_entry_minus_two():
     assert MSG([g]).order == 2
 
 @pytest.mark.parametrize('build', [
-    lambda: MSG.from_xyz_strings(['-x, y, z, +1', '-x-y, y, z, +1']),   # two mirrors that make a shear
+    lambda: MSG.from_strings(['-x, y, z, +1', '-x-y, y, z, +1']),   # two mirrors that make a shear
     lambda: MSG([make([[1, 1, 0], [0, 1, 0], [0, 0, 1]])]),             # a shear
     lambda: MSG([make(I3, (F(3333, 10000), 0, 0))]),                    # 0.3333: 10 000 operations
 ], ids=['two mirrors', 'shear', '0.3333'])
@@ -580,7 +571,7 @@ SITES = [
 @pytest.mark.parametrize('generators, position, orbit', SITES)
 def test_orbit_times_site_symmetry(generators, position, orbit):
     '''Multiplicities of Wyckoff positions from the International Tables, Vol. A (P-1, P3, P4/mmm).'''
-    G = MSG.from_xyz_strings(generators)
+    G = MSG.from_strings(generators)
     assert len(G.get_orbit(position)) == orbit
     assert len(G.get_point_symmetry(position)) * orbit == G.order
 
@@ -590,10 +581,9 @@ def test_orbit_times_site_symmetry_nio(nio):
     assert len(group.get_point_symmetry((0, 0, 0))) == 128 // 32
 
 
-@known('A41', 'the order follows the random hash of the generators')
 def test_same_order_in_two_processes():
     code = ("from qespace_crystallography import MSG; "
-            "print([g.to_string() for g in MSG.from_xyz_strings(['-y, x, z, +1', '-x, -y, -z, +1', 'x, -y, z, +1'])])")
+            "print([g.to_string() for g in MSG.from_strings(['-y, x, z, +1', '-x, -y, -z, +1', 'x, -y, z, +1'])])")
     runs = [subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=True,
                            env={**os.environ, 'PYTHONHASHSEED': seed}).stdout for seed in ('1', '2')]
     assert runs[0] == runs[1]
@@ -606,7 +596,7 @@ DOUBLED = ['x+1/2, y, z, -1', '-x, -y, -z, +1']
 
 def test_anti_translation_group():
     '''The anti-translation t = (1/2, 0, 0) with theta = -1, and inversion at the origin.'''
-    G = MSG.from_xyz_strings(DOUBLED)
+    G = MSG.from_strings(DOUBLED)
     expected = [make(I3, (0, 0, 0), 1), make(I3, (F(1, 2), 0, 0), -1),
                 make(-I3, (0, 0, 0), 1), make(-I3, (F(1, 2), 0, 0), -1)]
     assert {key(g) for g in G} == {key(g) for g in expected}
@@ -616,7 +606,7 @@ def test_anti_translation_group():
     ((0.25, 0, 0), [(0.25, 0, 0), (0.75, 0, 0)], ['x, y, z, +1', '-x+1/2, -y, -z, -1']),
 ])
 def test_anti_translation_sites(position, orbit, site_symmetry):
-    G = MSG.from_xyz_strings(DOUBLED)
+    G = MSG.from_strings(DOUBLED)
     assert np.allclose(sorted(map(tuple, G.get_orbit(position))), orbit)
     assert {key(g) for g in G.get_point_symmetry(position)} == {key(mSymOp.from_string(s)) for s in site_symmetry}
 
@@ -629,7 +619,7 @@ P6_PRIMED = ['-y, x-y, z, +1', '-x, -y, z, -1', 'x, y, -z, -1']   # 6'/m', order
 
 def test_conv_0006_order_of_composition():
     '''(g1 g2)(r) = g1(g2(r)): {W1|w1}{W2|w2} = {W1 W2 | W1 w2 + w1}, theta = theta1 theta2.'''
-    G = MSG.from_xyz_strings(P6_PRIMED)
+    G = MSG.from_strings(P6_PRIMED)
     assert G.order == 12
     r = np.array([0.1, 0.25, 0.3])
     for g1 in G:
@@ -645,7 +635,7 @@ def test_conv_0006_metric_and_rotation():
     '''W keeps the metric, W^T G W = G; R = A W A^-1 is a rotation with det(R) = det(W).'''
     A = Lattice(HEXAGONAL).A
     G = A.T @ A
-    for g in MSG.from_xyz_strings(P6_PRIMED):
+    for g in MSG.from_strings(P6_PRIMED):
         W = g.matrix
         R = A @ W @ np.linalg.inv(A)
         assert np.allclose(W.T @ G @ W, G)
@@ -663,7 +653,7 @@ def test_conv_0006_reciprocal_vector():
     '''h' = W^-T h, so that Q' = R Q; for the 3-fold, (1, 0, 0) goes to (-1, 1, 0), not to W h = (0, 1, 0).'''
     lattice = Lattice(HEXAGONAL)
     A = lattice.A
-    for g in MSG.from_xyz_strings(P6_PRIMED):
+    for g in MSG.from_strings(P6_PRIMED):
         W = g.matrix
         R = A @ W @ np.linalg.inv(A)
         for h in [(1, 0, 0), (0, 1, 0), (1, 2, 3)]:
@@ -679,7 +669,7 @@ if __name__ == "__main__":
     ### Quick tests
     import time
     t_start = time.time()
-    P = MSG.from_xyz_strings(generators=[
+    P = MSG.from_strings(generators=[
         '-y, x, z, +1', # 4_001
         # 'z, x, y, +1',    # 3_111
         # 'x+1/2, y+1/2, z+1/2, +1', # I centering

@@ -5,7 +5,8 @@ import logging
 from copy import deepcopy
 from itertools import chain, combinations
 
-from .group import SymOp, Group
+from .group import Group
+from ._seitz import SeitzOperation
 
 
 from typing import Any, Callable, TypeVar, Union, TYPE_CHECKING
@@ -16,157 +17,41 @@ T = TypeVar('T')
 logger = logging.getLogger('Magnetic Symmetry')
 
 
-# TODO
-# - [ ] time reversal translations do not seem to be working?
-# - [ ] check the names and definitions against the dictionary for Crystallography
-# - [ ] Does the mSymOp.inversion() does not involve touching the translation?
+class mSymOp(SeitzOperation):
+    '''Magnetic space group symmetry operation ({W|w}, theta), CONV-0006.
 
-class mSymOp(SymOp):
-    '''Magnetic space group symmetry operation.
-    
+    Made from its parts, `mSymOp(matrix, translation, time_reversal)`, or read from its
+    text form, `mSymOp.from_string("-y+1/2, x, z+3/4, -1")`: the images of x, y, z in
+    fractional coordinates, then the time reversal, +1 without and -1 with it, as in the
+    magnetic CIF (`_space_group_symop_magn_operation.xyz`). Terms come in any order and are
+    summed; translations are fractions. An operation is fixed once made.
+
     Attributes
     ----------
-    str: str
-        xyz string defining the symmetry operation.
-        For conventions see `self.to_str()` method.
-
-    matrix: np.ndarray[int]
-        Matrix part of the symmetry operation
-    
-    translation: np.ndarray[float]
-        Translation part of the symmetry operation
-    
+    matrix: (3, 3) int
+        W, in fractional coordinates; integer entries, det W = +-1.
+    translation: (3,) float
+        w, in fractional coordinates, in [0, 1); held exactly.
     time_reversal: int
-        Time reversal of symmetry operation.
-        1 means time reversal is not involved
-        -1 means time revelrsal is involved
-    
+        theta: +1 if the operation doesn't reverse time, -1 if it does.
     inversion: int
-        Is inversion part of symmetry operation
-    
+        det W.
     character: int
-        Character of the operation, trace of matrix part.
-    
+        Trace of W.
     multiplicity: int
         Understood in terms of rotational part. N for which g^N=1
 
-
     Notes
-    -----------
-    - matrix part will always be composed of {-1, 0 1} elements.
-    - translation part is always positive, with denominator limited to 6.
-      Thus, is represented as '[1235]/[2346]'.
-    - time reversal is either +1 or -1, represented as `+1` or `-1` in the xyz string.
+    -----
+    A translation by a whole cell with time reversal is refused, see `SeitzOperation`.
     '''
-    _str: str
-    _matrix: np.ndarray[int]
-    _translation: np.ndarray[Fraction]
-    _time_reversal: int
+    _magnetic = True
 
-    ##############################################################################
-    # Constructors
-    def __init__(self,
-                 matrix: np.ndarray[int],
-                 translation: np.ndarray[Fraction],
-                 time_reversal: int):
-
-        # Matrix elements can only be [-1, 0, 1] for MSG
-        if not set(matrix.flatten()).issubset({-1,0,1}):
-            raise ValueError('`mSymOp` matrix elements larger than 1. Check if you operation has multiplicity <=6')
-
-        self._matrix = np.asarray(matrix).astype(np.int64)
-
-        # Current implementation assumes denominator max 6
-        if any([t.denominator>6 for t in translation]):
-            raise ValueError(f'{translation!r} Translation part contains denominator >6. This is unnacounted for.')
-        # Limit translation to [0,1) interval, as it is periodic
-        self._translation = translation % 1
-
-        # Time reversal can only be +1 or -1
-        if time_reversal not in {1, -1}:
-            raise ValueError(f'`time_reversal` must be either +1 or -1, got {time_reversal}')
-        self._time_reversal = time_reversal
-
-        self._str = self.to_string()
-
-    @classmethod
-    def from_string(cls, xyz_str: str) -> 'mSymOp':
-        '''Construct a magnetic symmetry operation object `mSymOp` from the xyz string.
-        There are some heavy conventions on the xyz string, noted in class header.'''
-
-        allowed_chars = set(' /,+-xyz123456')
-        if not set(xyz_str).issubset(allowed_chars):
-            raise ValueError(f'Improper `xyz_str` characters should be from {allowed_chars!r} only.')
-
-        xyz_str = xyz_str.replace(' ', '')
-        substrings = [s.strip() for s in xyz_str.split(',')]
-        if not (len(substrings) == 4):
-            raise ValueError(f'`xyz_string` must have three commas: {xyz_str!r}')
-
-        # time reversal part
-        time_reversal = None
-        if substrings[-1]=='+1':
-            time_reversal = 1
-        elif substrings[-1]=='-1':
-            time_reversal = -1
-        else:
-            raise ValueError(f'{substrings[-1]} is not a valid time reversal string. Should be `+1` or `-1`.')
-
-        translation = [0,0,0]
-        matrix_rows = [None, None, None]
-        for n,ri_str in enumerate(substrings[:3]):
-            # translational part, if exists
-            if ri_str[-1] in '123456':
-                translation[n] = Fraction(ri_str[-4:])
-                ri_str = ri_str[:-4]
-
-            # rotational/mirror part
-            ri_str = ri_str.replace('y','np.array([0,1,0])')\
-                           .replace('x','np.array([1,0,0])')\
-                           .replace('z','np.array([0,0,1])')          
-            matrix_rows[n] = eval(ri_str)
-
-        return cls(matrix = np.array(matrix_rows, dtype=int),
-                   translation = np.array(translation, dtype=Fraction),
-                   time_reversal = time_reversal)
-
-    ##############################################################################
-    # Properties
-
-    @property
-    def str(self) -> str:
-        '''xyz string defining the symmetry operation.
-        For conventions see `self.to_str()` method.'''
-        # return self.to_string()
-        return self._str
-
-    @property
-    def matrix(self) -> np.ndarray[int]:
-        '''Matrix part of the symmetry operation'''
-        return self._matrix
-    
-    @property
-    def translation(self) -> np.ndarray[float]:
-        '''Translation part of the symmetry operation'''
-        return self._translation.astype(float)
-    
     @property
     def time_reversal(self) -> int:
-        '''Time reversal of symmetry operation.
-        1 means time reversal is not involved
-        -1 means time reversal is involved'''
-        return self._time_reversal
-    
-    @property
-    def inversion(self) -> int:
-        '''Inversion of symmetry operation'''
-        return np.linalg.det(self.matrix).astype(int)
-    
-    @property
-    def character(self) -> int:
-        '''Character of the operation, trace of matrix part.'''
-        return np.trace(self.matrix)
-    
+        '''theta: +1 if the operation doesn't reverse time, -1 if it does.'''
+        return self._theta
+
     @property
     def multiplicity(self) -> int:
         '''Understood in terms of rotational part.
@@ -175,67 +60,6 @@ class mSymOp(SymOp):
         ph_fracts = [Fraction(phase/np.pi).limit_denominator(6) for phase in phases]
 
         return max([p.denominator for p in ph_fracts])
-    
-    ##############################################################################
-    # Utility operations
-
-    def __hash__(self) -> int:
-        '''Hash based on matrix, translation and time reversal. All are int related,
-        so easily hashable.'''
-        return hash((
-            self._matrix.tobytes(),
-            tuple(self._translation),
-            self._time_reversal
-        ))
-
-    @classmethod
-    def identity(cls) -> 'mSymOp':
-        return cls.from_string("x, y, z, +1")
-
-    def to_string(self) -> str:
-        '''Represent symmetry operation as xyz string.
-        
-        Conventions
-        -----------
-        1. String consists of four fields separated by `, ` [comma+space].
-        2. Last field denotes time reversal adjoined operation that is form [`+1`,`-1`].
-        3. First three fields represent matrix and translational part, each one of them
-           has the same convention, described next.
-            3.1. First we have matrix part represented by `xyz+-` symbols.
-                 First symbol is either `-` or from 'xyz', where latter implies
-                 `+` sign in front of the `xyz` symbol.
-            3.2 Second is the optional translational part, with symbols from
-                '+[1235]/[2346]'. As such, it is always 4 characters long,
-                and always positive.
-        '''
-        mat_tr = []
-
-        # iterate over row==out coordinate==xyz_string subfields
-        for n in range(3):
-            # matrix part
-            sub_i = ''
-            for i in range(3):
-                value = self._matrix[n,i]
-                sign = {-1:'-', 1:'+', 0:''}[value]
-                symbol = np.abs(value)*'xyz'[i]
-                sub_i += sign + symbol
-
-            # translational part
-            value = self._translation[n]
-            if not value==0:
-                sign = {True:'+', False:'-'}[value>0]
-                sub_i += sign+str(value)
-
-            # trailing plus is obsolete
-            if sub_i[0]=='+':
-                sub_i = sub_i[1:]
-
-            mat_tr.append(sub_i)
-
-        # time reversal
-        mat_tr.append(f'{self._time_reversal:+d}')
-
-        return ', '.join(mat_tr)
     
     def __lt__(self, other: 'mSymOp') -> bool:
         '''Evaluated based on descending list of conditions
@@ -286,42 +110,15 @@ class mSymOp(SymOp):
 
         return ret
     
-    def __eq__(self, other: object) -> bool:
-        '''Equality based on hashed matrix, translation and time reversal.'''
-        if not isinstance(other, self.__class__):
-            return NotImplemented
-        # t1 = (self._matrix==other._matrix).all()
-        # t2 = (self._translation==other._translation).all()
-        # t3 = (self._time_reversal==other._time_reversal)
-        # return t1 and t2 and t3
-        return hash(self) == hash(other)
-
-    def __mul__(self, other: 'mSymOp') -> 'mSymOp':
-        # self is LHS, other is RHS operation
-        if not isinstance(other, mSymOp):
-            raise TypeError(f'Multiplication supported only for {self.__class__.__name__!r} types')
-        
-        new_matrix = self._matrix @ other._matrix
-        new_translation = (self._translation + self._matrix @ other._translation) % 1
-        new_time_reversal = self._time_reversal*other._time_reversal
-
-        return self.__class__(matrix = new_matrix,
-                              translation = new_translation,
-                              time_reversal = new_time_reversal)
-
-    def __repr__(self):
-        # matrix_str = ', '.join([str(row) for row in self.matrix])
-        return f'<mSymOp {self.str!r}>'
-
     def print(self, fields: list[str]=[]) -> str:
         if not len(fields):
-            fields = ['str', 'matrix', 'translation', 'time_reversal', 
+            fields = ['matrix', 'translation', 'time_reversal', 
                       'inversion', 'character', 'multiplicity',
                       'symbol_HM']
 
         ret = '<mSymOp\n'
         for field in fields:
-            if field not in self.__dict__:
+            if not hasattr(self, field):
                 logger.warning(f'{field!r} is not a valid field of the {self.__class__.__name__!r}')
 
             value = self.__getattribute__(field)
@@ -336,18 +133,6 @@ class mSymOp(SymOp):
 
 
     
-    def inv(self) -> 'mSymOp':
-        '''Inverse of the symmetry operation.'''
-        gm_inv = np.linalg.inv(self._matrix).astype(int)
-        gtr_new = np.array([Fraction(x).limit_denominator(6) % 1
-                           for x in -gm_inv @ self._translation],
-                           dtype=Fraction)
-        return self.__class__(
-            matrix = gm_inv,
-            translation = gtr_new,
-            time_reversal = self._time_reversal
-        )
-
     def transform_position(self, position: np.ndarray[Any], to_UC: bool=False) -> np.ndarray[Any]:
         '''Transform the `position` in crystal coordinates according to `mSymOp`.
         
@@ -414,9 +199,9 @@ class MSG(Group[mSymOp]):
     ##############################################################################
     # Constructors
     @classmethod
-    def from_xyz_strings(cls, generators: list[str]):
-        '''Construct Magnetic Space Group from a list of xyz_strings,
-        that represent MSG operations.
+    def from_strings(cls, generators: list[str]):
+        '''Construct Magnetic Space Group from a list of operations in their text form,
+        such as "x+1/2, -y, z, -1" (see `mSymOp`).
         
         Notes
         -----

@@ -22,7 +22,7 @@ uv add "qespace_crystallography @ git+https://github.com/qespace/qespace_crystal
 from qespace_crystallography import Crystal, MSG, Atom
 
 # Magnetic space group from its generators
-P4mm = MSG.from_xyz_strings(generators=['-y, x, z, +1', 'y, x, z, +1'])
+P4mm = MSG.from_strings(generators=['-y, x, z, +1', 'y, x, z, +1'])
 
 # Atom at fractional (uvw) coordinates, symmetry-equivalent atoms are generated
 crystal = Crystal(lattice_parameters=(4, 4, 10, 90, 90, 90),   # a, b, c in Å; angles in degrees

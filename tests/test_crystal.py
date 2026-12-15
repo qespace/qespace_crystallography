@@ -20,7 +20,7 @@ def test_crystal_constructor():
     """Test construction of the lattice"""
 
     atoms = [ Atom(r=[0,0,1/4]), Atom(r=[1/3, 2/3, 3/4])]
-    P_194 = MSG.from_xyz_strings(generators=[
+    P_194 = MSG.from_strings(generators=[
         '-y,x-y,z, +1',
         '-x,-y,z+1/2, +1',
         'y,x,-z, +1',
@@ -41,7 +41,7 @@ def test_get_atom_index():
         Atom(label='A1', r=[0,0,1/4], m=[0,0,1], s=1/2),
         Atom(label='A2', r=[1/3, 2/3, 3/4], m=[0,0,1], s=1/2)
         ]
-    P_194 = MSG.from_xyz_strings(generators=[
+    P_194 = MSG.from_strings(generators=[
         '-y,x-y,z, +1',
         '-x,-y,z+1/2, -1',
         'y,x,-z, +1',
@@ -83,7 +83,7 @@ P6_PRIMED = ['-y, x-y, z, +1', '-x, -y, z, -1', 'x, y, -z, -1']   # 6'/m', order
 
 def test_conv_0006_moments_hexagonal():
     '''m' = theta det(R) R m, R = A W A^-1, at each image W r + w; |m| the same on every site.'''
-    group = MSG.from_xyz_strings(P6_PRIMED)
+    group = MSG.from_strings(P6_PRIMED)
     r_uvw, m_xyz = np.array([0.1, 0.25, 0.3]), np.array([1.0, 0.5, 0.7])
     crystal = Crystal(HEXAGONAL, MSG=group, atoms=[Atom(label='Fe', r=r_uvw, m=m_xyz, s=1)])
     A = crystal.A
@@ -99,7 +99,7 @@ def test_conv_0006_moments_hexagonal():
 def test_nio_atoms_and_moments():
     '''AUDIT.md R-MSG: 32 Ni, all +-(1, 1, -2) with the sign of cos(2 pi k.r); reference derived by brute force.'''
     sites, _ = nio_reference()
-    group = MSG.from_xyz_strings([NIO_ROWS[1], NIO_ROWS[2], NIO_ROWS[4]] + NIO_CENTRINGS)   # Perez-Mato et al. (2015)
+    group = MSG.from_strings([NIO_ROWS[1], NIO_ROWS[2], NIO_ROWS[4]] + NIO_CENTRINGS)   # Perez-Mato et al. (2015)
     cubic = (8.0, 8.0, 8.0, 90, 90, 90)          # Å, degrees; any cubic cell, the length doesn't enter
     crystal = Crystal(cubic, MSG=group, atoms=[Atom(label='Ni', r=(0, 0, 0), m=(1, 1, -2), s=1)])
 
@@ -119,7 +119,7 @@ DOUBLED = ['x+1/2, y, z, -1', '-x, -y, -z, +1']     # a cell doubled along a, wr
 
 def test_anti_translation_moments():
     '''The anti-translation reverses the moment, inversion keeps it.'''
-    crystal = Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_xyz_strings(DOUBLED),
+    crystal = Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_strings(DOUBLED),
                       atoms=[Atom(label='Fe', r=(0, 0, 0), m=(1, 2, 3), s=1)])
     assert len(crystal.atoms_all) == 2
     assert np.array_equal(atom_at(crystal, (0, 0, 0)).m, (1, 2, 3))
@@ -133,7 +133,7 @@ def test_anti_translation_moments():
 def test_forbidden_moment_warns(caplog, generators, r_uvw, m_xyz):
     '''A24 stays a warning for now (maintainer, 2026-12-15).'''
     with caplog.at_level(logging.WARNING, logger='Symmetry'):
-        Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_xyz_strings(generators),
+        Crystal((8, 4, 4, 90, 90, 90), MSG=MSG.from_strings(generators),
                 atoms=[Atom(label='Fe', r=r_uvw, m=m_xyz, s=1)])
     assert any('does not respect symmetry' in record.getMessage() for record in caplog.records)
 
@@ -155,7 +155,7 @@ FITS = [
 
 @pytest.mark.parametrize('cell, generators', FITS)
 def test_symmetry_that_fits_is_accepted(cell, generators):
-    group = MSG.from_xyz_strings(generators)
+    group = MSG.from_strings(generators)
     m_xyz = np.array([0.3, -0.4, 1.2])
     crystal = Crystal(cell, MSG=group, atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=m_xyz, s=1)])
     assert len(crystal.atoms_all) == group.order
@@ -165,7 +165,7 @@ def test_symmetry_that_fits_is_accepted(cell, generators):
 @known('A22', 'accepted, and the moments change length')
 def test_four_fold_axis_in_orthorhombic_cell_refused():
     with pytest.raises(ValueError, match='lattice'):
-        Crystal((4, 5, 6, 90, 90, 90), MSG=MSG.from_xyz_strings(['-y, x, z, +1']),
+        Crystal((4, 5, 6, 90, 90, 90), MSG=MSG.from_strings(['-y, x, z, +1']),
                 atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3), m=(1, 0, 0), s=1)])
 
 @pytest.mark.parametrize('factor', [0.1, pytest.param(10, marks=known('A22', 'accepted'))])
@@ -173,7 +173,7 @@ def test_four_fold_axis_on_each_side_of_the_tolerance(factor):
     '''b = a (1 + delta): a relative difference well below the tolerance is accepted, well above it refused.'''
     a = 4.0
     cell = (a, a * (1 + factor * config.tolerances.geometric), 6, 90, 90, 90)
-    build = lambda: Crystal(cell, MSG=MSG.from_xyz_strings(['-y, x, z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3))])
+    build = lambda: Crystal(cell, MSG=MSG.from_strings(['-y, x, z, +1']), atoms=[Atom(label='Fe', r=(0.1, 0.2, 0.3))])
     if factor < 1:
         build()
     else:
@@ -185,7 +185,7 @@ def test_four_fold_axis_on_each_side_of_the_tolerance(factor):
 # numpy 1/2 compatibility: scalar reprs changed to `np.float64(1.0)`
 
 def test_crystal_repr():
-    P4mm = MSG.from_xyz_strings(generators=['-y, x, z, +1', 'y, x, z, +1'])
+    P4mm = MSG.from_strings(generators=['-y, x, z, +1', 'y, x, z, +1'])
     atoms = [Atom(label='Dy', r=(0.5, 0.5, 0), m=(0,0,5), s=2.5), Atom(label='Fe', r=(0.1, 0.1, 0), m=(1,1,0), s=2.5)]
     crystal = Crystal(lattice_parameters=(4,4,10, 90,90,90), MSG=P4mm, atoms=atoms)
 
@@ -201,7 +201,7 @@ if __name__ == "__main__":
     ### Quick tests
     # import time
     # t_start = time.time()
-    # P = MSG.from_xyz_strings(generators=[
+    # P = MSG.from_strings(generators=[
     #     # '-y, x, z, +1', # 4_001
     #     # 'z, x, y, +1',    # 3_111
     #     # 'x+1/2, y+1/2, z+1/2, +1', # I centering

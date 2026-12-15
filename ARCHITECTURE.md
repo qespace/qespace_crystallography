@@ -16,8 +16,9 @@ qespace_crystallography/
 ├── config.py                # Global tolerances, override_tolerances(), NumericalToleranceError
 ├── symmetry/
 │   ├── group.py             # SymOp (ABC), Group[T] (generic, Cayley BFS)
-│   ├── magnetic_symmetry.py # mSymOp(SymOp), MSG(Group[mSymOp])
-│   └── crystall_space_group.py  # cSymOp(SymOp), SG(Group[cSymOp])
+│   ├── _seitz.py            # SeitzOperation(SymOp): exact {W|w} with theta, and the reader of its text form
+│   ├── magnetic_symmetry.py # mSymOp(SeitzOperation), MSG(Group[mSymOp])
+│   └── crystall_space_group.py  # cSymOp(SeitzOperation), SG(Group[cSymOp])
 ├── databases/               # database.py (DataBase interface), implement_txt.py (tables from data_tables/)
 ├── utils/
 │   ├── linalg.py            # Tolerance-checked hermitian_eig/regularized_cholesky, rotations, DMI, vector ops
@@ -37,8 +38,9 @@ so are the ion, form-factor, isotope and colour tables.
 
 ```
 SymOp (ABC)  ←── group.py
-├── cSymOp   ←── crystall_space_group.py  (matrix + translation)
-└── mSymOp   ←── magnetic_symmetry.py     (matrix + translation + time_reversal)
+└── SeitzOperation  ←── _seitz.py         (matrix + translation + time_reversal, exact)
+    ├── cSymOp   ←── crystall_space_group.py  (time_reversal always +1, three fields)
+    └── mSymOp   ←── magnetic_symmetry.py     (four fields)
 
 Group[T: SymOp]  ←── group.py  (generic, Cayley-BFS)
 ├── SG   = Group[cSymOp]
@@ -78,7 +80,7 @@ Where the code doesn't follow them yet: `AUDIT.md` (A14 to A16, A21 to A25, A34,
 Design of the code that no ADR records yet:
 
 - Atoms are ordered with the magnetic ones first; not so for symmetry-generated atoms (`AUDIT.md` A1).
-- Operations are hashed on their raw components: `(matrix.tobytes(), tuple(translation), time_reversal)`.
+- Operations are hashed on their exact components: W as Python integers, w as `Fraction`s in [0, 1), θ.
 
 ## Numerical tolerances (`config.py`)
 
@@ -106,13 +108,19 @@ and labeled adjacency graph in one pass. Key data structures built at init:
 `Group.symmetrize(obj, transform_func, check_attrs=[])` applies all operations to `obj`,
 deduplicates by hash/equality, and optionally warns if attributes of equivalent objects disagree.
 
-## mSymOp design notes
+## Operation design notes
 
-- `identity()` is a `@classmethod` using `cls.from_string(...)` — subclass-safe
+- `cSymOp` and `mSymOp` share `SeitzOperation` (private module `_seitz.py`): one reader, one rule for
+  reducing w to [0, 1), exact products and inverses (integer adjugate, since det W = ±1).
+- An operation is fixed once made: `matrix` and `translation` are read-only copies; W, w and θ are
+  checked when it is made from its parts (integer W with det ±1, exact w, θ = ±1, no whole cell
+  with time reversal, CONV-0006). Products and inverses skip the checks.
+- `from_string` reads the text form without evaluating it as Python: terms in any order, summed;
+  it refuses anything else with a `ValueError` that names the string. A group is made with `from_strings`.
+- `identity()` is a `@classmethod` — subclass-safe
 - `__mul__` and `inv()` use `self.__class__(...)` — subclass-safe
-- `__hash__` and `__eq__` are based on the same raw components (contract guaranteed)
-- `translation` property returns `float` array; internal operations use `self._translation` (Fraction)
-- `from_string()` parses 4-field xyz strings: `"x+1/2, y, -z, -1"` (last field = time reversal)
+- `__hash__` and `__eq__` are based on the same exact components
+- `translation` property returns a `float` array; the operation holds w as `Fraction`s
 
 ## Test structure
 
@@ -155,7 +163,6 @@ for permutations on `n` points — used as lightweight stubs for group tests.
 
 - `Group` was made generic (`Group[T]`) — ongoing work to consolidate `MSG` as `Group[mSymOp]`
 - `mSymOp` now correctly inherits from `SymOp` ABC
-- `SymOp` ABC still has a naming issue: abstract method declared as `to_string()` but `mSymOp` implements `to_str()` — needs reconciliation
 - `MSG` in `magnetic_symmetry.py` still has its own group-generation algorithm (older, slower pairwise closure) and duplicates some `Group` logic — planned to be replaced by `Group[mSymOp]`
 
 ## Supported versions

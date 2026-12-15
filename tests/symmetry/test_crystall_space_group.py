@@ -27,10 +27,10 @@ def known(audit_id, why, **kwargs):
 
 @pytest.mark.parametrize('text, W, w', [
     ('x, y, z', I3, (0, 0, 0)),
-    pytest.param('1/2+x, y, z', I3, (F(1, 2), 0, 0), marks=known('A23', 'a leading translation is lost')),
-    pytest.param('1/2-x, y, z', np.diag([-1, 1, 1]), (F(1, 2), 0, 0), marks=known('A23', 'IndexError')),
-    pytest.param('x-1/2, y, z', I3, (F(1, 2), 0, 0), marks=known('A43', 'not reduced to one cell')),
-    pytest.param('x+3/2, y, z', I3, (F(1, 2), 0, 0), marks=known('A43', 'not reduced to one cell')),
+    ('1/2+x, y, z', I3, (F(1, 2), 0, 0)),
+    ('1/2-x, y, z', np.diag([-1, 1, 1]), (F(1, 2), 0, 0)),
+    ('x-1/2, y, z', I3, (F(1, 2), 0, 0)),
+    ('x+3/2, y, z', I3, (F(1, 2), 0, 0)),
     pytest.param('x+1/12, y, z', I3, (F(1, 12), 0, 0), marks=known('A25', 'denominators above 6')),
     ('-y, x-y, z+1/3', [[0, -1, 0], [1, -1, 0], [0, 0, 1]], (0, 0, F(1, 3))),
 ])
@@ -40,8 +40,7 @@ def test_read_operation(text, W, w):
     assert np.array_equal(g.translation, [float(x) for x in w])
 
 @pytest.mark.parametrize('text', [
-    pytest.param(text, marks=known('A23', 'refused without naming the string, or accepted'))
-    for text in ['x, y, z, +1', ', y, z', 'x, y', 'x, x, z']] + ['x, y, w'])
+    'x, y, z, +1', ', y, z', 'x, y', 'x, x, z', 'x, y, w'])
 def test_refuse_operation(text):
     with pytest.raises(ValueError, match=re.escape(repr(text))):
         cSymOp.from_string(text)
@@ -49,8 +48,6 @@ def test_refuse_operation(text):
 @pytest.mark.parametrize('text', ['x+3/2, -y, z-1/4', '-x+y, -x, -z+5/6', 'z, x, y'])
 def test_same_rule_as_magnetic(text):
     expected = mSymOp.from_string(text + ', +1').to_string()
-    if 'x+3/2' in text:
-        pytest.xfail('AUDIT.md A43: not reduced to one cell')   # checked strictly in test_read_operation
     assert cSymOp.from_string(text).to_string() + ', +1' == expected
 
 
@@ -61,15 +58,15 @@ def test_same_rule_as_magnetic(text):
 @pytest.mark.parametrize('dtype', [np.int8, np.int32, np.int64, np.float64])
 def test_cSymOp_eq_hash_independent_of_matrix_dtype(dtype):
     g = cSymOp.from_string('-y, x-y, z+1/3')
-    g_dtype = cSymOp(g._matrix.astype(dtype), g._translation)
+    g_dtype = cSymOp(g.matrix.astype(dtype), np.array([F(0), F(0), F(1, 3)], dtype=object))
 
     assert g_dtype == g
     assert hash(g_dtype) == hash(g)
-    assert g_dtype._matrix.dtype == np.int64
+    assert g_dtype.matrix.dtype == np.int64
 
 def test_SG_strings():
     """Strings feed `cSymOp.__hash__`, so they must not depend on the numpy version"""
-    G = SG.from_xyz_strings(['x-y,x,z', '-x,-y,-z'])
+    G = SG.from_strings(['x-y,x,z', '-x,-y,-z'])
 
     assert sorted(g.to_string() for g in G) == [
         '-x+y, -x, -z', '-x+y, -x, z', '-x, -y, -z', '-x, -y, z', '-y, x-y, -z', '-y, x-y, z',
